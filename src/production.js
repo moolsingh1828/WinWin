@@ -1,6 +1,7 @@
 import { resolveManifest } from './resolver.js';
 import { sceneReferences, referenceImages } from './library.js';
 import { transitions, retime } from './keyframes.js';
+import { expressions } from './rig.js';
 import { builtIn, actions, cameras } from './jugnu.js';
 
 export const productionKey = 'winwin-production/v1';
@@ -230,7 +231,7 @@ export function restoreBoard(doc, board, registry) {
         if (item === undefined) continue;
         if (!item || typeof item !== 'object' || Array.isArray(item))
           throw Error('Invalid character layout.');
-        const { x, y, size, look, action, keys, keyDuration, transition } = item;
+        const { x, y, size, look, action, expression, keys, keyDuration, transition } = item;
         if (
           !Number.isFinite(x) ||
           x < 0 ||
@@ -245,6 +246,8 @@ export function restoreBoard(doc, board, registry) {
           throw Error('Invalid position or size.');
         if (look !== undefined && (typeof look !== 'string' || !/^[a-z0-9_-]{0,64}$/.test(look)))
           throw Error('Invalid look ID.');
+        if (expression !== undefined && !expressions.includes(expression))
+          throw Error('Invalid facial expression.');
         if (action !== undefined && !actions.includes(action)) throw Error('Invalid character action.');
         if (transition !== undefined && !transitions.includes(transition))
           throw Error('Invalid interpolation.');
@@ -257,7 +260,17 @@ export function restoreBoard(doc, board, registry) {
         const track = retime(keys, duration, duration);
         if (keys !== undefined && (!Array.isArray(keys) || track.length !== keys.length))
           throw Error('Invalid motion track.');
-        restored[key] = { x, y, size, look, action, keys: track, keyDuration: duration, transition };
+        restored[key] = {
+          x,
+          y,
+          size,
+          look,
+          action,
+          expression,
+          keys: track,
+          keyDuration: duration,
+          transition,
+        };
       }
     });
     return restored;

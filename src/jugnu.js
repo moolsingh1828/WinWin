@@ -1,3 +1,4 @@
+import { gestures, skeleton, expressions } from './rig.js';
 import { retime, sampleTrack } from './keyframes.js';
 import { referenceKey } from './library.js';
 // Orthographic ellipsoid rasterizer. The depth buffer lets animated features pass in front of each other.
@@ -87,37 +88,70 @@ function fox(ctx, size, time, look, glow, pose = null) {
     }
   ball(0, 116 + lift, -10, 83, 111, 76, orange);
   ball(0, 126 + lift, 41, 57, 84, 32, cream);
-  for (const side of [-1, 1]) {
-    if (!pose) {
-      ball(side * 72, 177, 0, 41, 51, 40, orange);
-      ball(side * 71, 209, 48, 38, 24, 42, brown);
-      ball(side * 49, 158 + lift, 65, 24, 58, 26, orange, side * 0.08);
-      ball(side * 45, 214, 79, 29, 23, 29, brown);
-    } else {
-      const step = side * stride;
-      const up = pose.walk * max(0, side * cos(pose.phase)) * 29;
-      ball(side * 43 + step * 12, 183 - up / 2, 0, 34, 48, 37, orange, -0.25 * step);
-      ball(side * 46 + step * 26, 217 - up, 24, 34, 22, 41, brown);
-      const hand = side === (bear ? -1 : 1) ? reach : 0;
-      const sx = side * 61,
-        sy = 106 + lift;
-      const px = side * (79 + 69 * hand) - step * 21,
-        py = 176 - 126 * hand + lift * (1 - hand);
+  function drawChain([a, b, c], z, r, dy) {
+    for (const [from, to] of [
+      [a, b],
+      [b, c],
+    ]) {
+      const dx = to.x - from.x,
+        delta = to.y - from.y;
       ball(
-        (sx + px) / 2,
-        (sy + py) / 2,
-        56,
-        22,
-        Math.hypot(px - sx, py - sy) / 2 + 12,
-        24,
+        (from.x + to.x) / 2,
+        (from.y + to.y) / 2 + dy,
+        z,
+        r,
+        Math.hypot(dx, delta) / 2 + 12,
+        r + 2,
         orange,
-        -Math.atan2(px - sx, py - sy),
+        -Math.atan2(dx, delta),
       );
-      ball(px, py, 85, 25, 28, 24, brown);
-      ball(px - side * 17, py - 9, 86, 12, 14, 12, brown);
-      if (hand > 0.1) ball(px, py + 4, 108, 13 * hand, 12 * hand, 4, 0xe58268);
     }
+    ball(b.x, b.y + dy, z, r, r, r + 2, orange);
   }
+  if (pose?.skeleton) {
+    for (const { arm, leg, side, palm, point } of pose.skeleton) {
+      drawChain(leg, 0, 30, 0);
+      ball(leg[2].x, leg[2].y, 24, 34, 22, 41, brown);
+      drawChain(arm, 66, 20, lift);
+      const x = arm[2].x,
+        y = arm[2].y + lift;
+      ball(x, y, 108, 25, 26, 24, brown);
+      ball(x - side * 16, y - 9, 111, 11, 13, 12, brown);
+      if (point > 0.1) ball(x + side * 21 * point, y - 7, 111, 25 * point, 10, 11, brown);
+      if (palm > 0.1) ball(x, y + 4, 131, 13 * palm, 12 * palm, 4, 0xe58268);
+    }
+  } else
+    for (const side of [-1, 1]) {
+      if (!pose) {
+        ball(side * 72, 177, 0, 41, 51, 40, orange);
+        ball(side * 71, 209, 48, 38, 24, 42, brown);
+        ball(side * 49, 158 + lift, 65, 24, 58, 26, orange, side * 0.08);
+        ball(side * 45, 214, 79, 29, 23, 29, brown);
+      } else {
+        const step = side * stride;
+        const up = pose.walk * max(0, side * cos(pose.phase)) * 29;
+        ball(side * 43 + step * 12, 183 - up / 2, 0, 34, 48, 37, orange, -0.25 * step);
+        ball(side * 46 + step * 26, 217 - up, 24, 34, 22, 41, brown);
+        const hand = side === (bear ? -1 : 1) ? reach : 0;
+        const sx = side * 61,
+          sy = 106 + lift;
+        const px = side * (79 + 69 * hand) - step * 21,
+          py = 176 - 126 * hand + lift * (1 - hand);
+        ball(
+          (sx + px) / 2,
+          (sy + py) / 2,
+          56,
+          22,
+          Math.hypot(px - sx, py - sy) / 2 + 12,
+          24,
+          orange,
+          -Math.atan2(px - sx, py - sy),
+        );
+        ball(px, py, 85, 25, 28, 24, brown);
+        ball(px - side * 17, py - 9, 86, 12, 14, 12, brown);
+        if (hand > 0.1) ball(px, py + 4, 108, 13 * hand, 12 * hand, 4, 0xe58268);
+      }
+    }
   ball(0, 75 + lift, 60, 93, 26, 36, bear ? 0xca334b : 0x14a599, 0.02);
   ball(-60, 105 + lift, 85, 22, 51, 16, bear ? 0x9b1638 : 0x198d90, 0.45);
   ball(-37, 84 + lift, 98, 21, 21, 20, 0xfab344, 0, 90);
@@ -163,6 +197,12 @@ function fox(ctx, size, time, look, glow, pose = null) {
   head(0, 0, 3, 139, 116, 98, orange);
   if (!bear)
     for (let i = 0; i < 3; i++) head(-24 + i * 20, -103 + i * 4, 28 + i * 4, 17, 38, 23, orange, -0.65);
+  const emotion = pose?.expression;
+  const surprised = emotion === 'Surprised',
+    happy = emotion === 'Happy',
+    angry = emotion === 'Angry',
+    worried = emotion === 'Worried';
+  const brow = angry ? -0.5 : worried ? 0.48 : 0.16 + glow * 0.15;
   const blink =
     1 - 0.94 * max(...[1.22, 3.4, 5.35, 7.15, 9.4].map((t) => Math.exp(-((time - t) ** 2) * 130)));
   for (const side of [-1, 1]) {
@@ -173,17 +213,33 @@ function fox(ctx, size, time, look, glow, pose = null) {
       head(x, -8, 91, 32, 39 * blink, 22, 0xfff6d9);
       const pupil = x + 12 * look - side * 4,
         py = -9 + (-2 + glow * 9) * blink;
-      head(pupil, py, 109, 24, 31 * blink, 14, 0x9a4a21);
-      head(pupil, py - 3 * blink, 117, 20, 25 * blink, 13, ink, 0, 48);
+      head(pupil, py, 109, surprised ? 19 : 24, (surprised ? 24 : 31) * blink, 14, 0x9a4a21);
+      head(pupil, py - 3 * blink, 117, surprised ? 15 : 20, (surprised ? 19 : 25) * blink, 13, ink, 0, 48);
       head(pupil - 7, py - 14 * blink, 131, 7 * blink, 8 * blink, 4, 0xffffff, 0, 160);
       head(pupil + 8, py + 7 * blink, 130, 3 * blink, 3 * blink, 3, 0xffdb8c);
     }
-    head(x, -64 + 6 * sin(time * 3 + side), 83, 23, 6, 7, brown, side * (0.16 + glow * 0.15));
+    head(
+      x,
+      (surprised ? -80 : angry ? -54 : -64) + 5 * sin(time * 3 + side),
+      83,
+      23,
+      angry ? 8 : 6,
+      7,
+      brown,
+      side * brow,
+    );
     head(side * 89, 35, 91, 19, 8, 4, 0xf59467, -side * 0.2);
   }
   if (bear) head(look * 16, 47, 80, 64, 39, 17, cream);
-  head(look * 16, 58, 98, 18, 11 + glow * 6 + (pose?.talk || 0) * 6, 8, brown);
-  head(look * 16, 64, 105, 11, 5, 3, 0xff8084);
+  if (angry || worried) {
+    for (let i = -20; i <= 20; i += 2) head(look * 16 + i, 64 + (i * i) / 45, 107, 4, 4, 4, brown);
+  } else if (happy || surprised) {
+    head(look * 16, 59, 101, happy ? 31 : 14, 18, 9, brown);
+    head(look * 16, 70, 109, happy ? 19 : 8, 6, 3, 0xff8084);
+  } else {
+    head(look * 16, 58, 98, 18, 11 + glow * 6 + (pose?.talk || 0) * 6, 8, brown);
+    head(look * 16, 64, 105, 11, 5, 3, 0xff8084);
+  }
   for (const side of [-1, 1]) head(side * 19 + look * 16, 41, 100, 31, 21, 24, cream);
   head(look * 17, 25, 126, 21, 15, 15, ink, 0, 110);
   return img;
@@ -360,7 +416,7 @@ export function positions(scene, layout, frame = scene.start) {
 }
 export const builtIn = ['bg_night_camp', 'char_bhalu_bhai', 'char_lomdi'];
 export const cameras = ['Gentle drift', 'Locked', 'Push in', 'Pull back', 'Pan left', 'Pan right'];
-export const actions = ['Idle', 'Nod', 'Wave', 'Walk left', 'Walk right'];
+export const actions = ['Idle', 'Nod', 'Wave', 'Walk left', 'Walk right', ...gestures];
 const fraction = (scene, frame) => clamp((frame - scene.start) / max(1, scene.durationFrames - 1));
 export function framing(scene, frame, layout) {
   const mode = layout[scene.i + '_camera'] || cameras[0];
@@ -400,12 +456,13 @@ export function reuseLayout(layout, previous, scene) {
   const next = { ...layout, [scene.i + '_camera']: layout[previous.i + '_camera'] || cameras[0] };
   for (const item of positions(previous, layout)) {
     if (!scene.characters.includes(item.id)) continue;
-    const { x, y, size, action, look, transition } = item;
+    const { x, y, size, action, expression, look, transition } = item;
     next[scene.i + '_' + item.id] = {
       x,
       y,
       size,
       action,
+      expression,
       look,
       transition,
       keys: retime(item.keys, previous.durationFrames, scene.durationFrames),
@@ -423,11 +480,15 @@ export function actorSpec(item, scene, frame, scale, zoom) {
   if (!Number.isFinite(size) || size <= 0 || size > 5.1) throw Error('Character size out of range.');
   const time = (frame - scene.start) / 30 + (bear ? 0.66 : 0);
   const { offset, ...rig } = pose;
+  const tick = Math.round(52 * Math.min(1, Math.max(fraction(scene, frame), (frame - scene.start) / 52)));
+  rig.motion = gestures.includes(item.action) && tick > 0 && tick < 52 ? [item.action, tick] : ['Idle', 0];
+  rig.expression = expressions.includes(item.expression) ? item.expression : 'Neutral';
   const key = JSON.stringify([bear, size, time, facing, rig]);
   return { key, size, time, facing, offset, rig: { bear, ...rig } };
 }
 export function actorPixels(ctx, spec, cache) {
-  const build = () => fox(ctx, spec.size, spec.time, spec.facing, 0, spec.rig);
+  const build = () =>
+    fox(ctx, spec.size, spec.time, spec.facing, 0, { ...spec.rig, skeleton: skeleton(spec.rig) });
   return cache ? cache.get(spec.key, ctx, build) : build();
 }
 export function* actorSpecs(scene, layout, sources, scale = 2) {

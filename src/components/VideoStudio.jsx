@@ -20,6 +20,7 @@ import {
   draftPainter,
   positions,
 } from '../jugnu.js';
+import { expressions, suggestGesture } from '../rig.js';
 
 export default function VideoStudio({ report, library, download }) {
   const cache = useMemo(() => assetCache({ limit: 24 * 1024 * 1024 }), []);
@@ -71,6 +72,7 @@ export default function VideoStudio({ report, library, download }) {
   const looks = profiles.get(actor?.id)?.looks || [];
   const rigged = (id) =>
     builtIn.includes(id) && !profiles.get(id)?.image && !layout[scene.i + '_' + id]?.look;
+  const suggestion = suggestGesture(scene.explain_line);
   const cameraKey = scene.i + '_camera';
   const sources = useMemo(() => referenceImages(library.rows), [library.rows]);
   const decoded = useMemo(
@@ -208,6 +210,7 @@ export default function VideoStudio({ report, library, download }) {
       y: item.y,
       size: item.size,
       action: item.action,
+      expression: item.expression,
       look: item.look,
       transition: item.transition,
       keys: item.keys,
@@ -429,6 +432,26 @@ export default function VideoStudio({ report, library, download }) {
                   </label>
                 )}
               </div>
+              {actor && rigged(actor.id) && (
+                <div className="grid gap-2">
+                  <label>
+                    Facial expression
+                    <select
+                      value={actor.expression || expressions[0]}
+                      onChange={(e) => change(actor, { expression: e.target.value })}
+                    >
+                      {expressions.map((value) => (
+                        <option key={value}>{value}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {suggestion && (
+                    <button type="button" onClick={() => change(actor, suggestion)}>
+                      Apply line suggestion · {suggestion.action} + {suggestion.expression}
+                    </button>
+                  )}
+                </div>
+              )}
               {actor && !rigged(actor.id) && (
                 <p className="hint">
                   Uploaded references support position, size and camera presets. Body actions require the

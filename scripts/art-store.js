@@ -14,7 +14,13 @@ export function artStore({
   refresh = false,
   version,
 } = {}) {
-  const revision = version ?? hash(readFileSync(new URL('../src/jugnu.js', import.meta.url))).toString('hex');
+  const revision =
+    version ??
+    hash(
+      Buffer.concat(
+        ['jugnu.js', 'rig.js'].map((file) => readFileSync(new URL('../src/' + file, import.meta.url))),
+      ),
+    ).toString('hex');
   const fileFor = (key) => hash(revision + '|' + key).toString('hex') + '.rgba';
   const files = new Map(),
     fresh = new Set();

@@ -33,6 +33,7 @@ export function rendererVersion() {
     './render.js',
     './cache.js',
     '../src/jugnu.js',
+    '../src/rig.js',
     '../src/keyframes.js',
     '../src/library.js',
     '../src/production.js',
