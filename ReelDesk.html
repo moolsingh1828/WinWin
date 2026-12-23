@@ -15,8 +15,16 @@
 .angles{display:flex;gap:4px;flex-wrap:wrap}.angles button,.take button{font-size:12px;padding:6px 8px}
 .saved{border-top:1px solid #3c3d48;margin-top:12px}.stills{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:10px;max-height:420px;overflow:auto}
 .take{background:#20212b;padding:8px;border-radius:10px;display:flex;flex-direction:column;gap:4px}.take b{font-size:13px}.take img{margin:0;border-radius:6px;aspect-ratio:4/5;object-fit:contain}.take button{margin-bottom:0}
+.scene8{grid-template-columns:minmax(245px,1fr) minmax(285px,1.45fr) minmax(255px,1fr)}
+#map8{position:relative;height:155px;border:1px solid #46445e;border-radius:10px;background-color:#11121b;background-image:linear-gradient(#3e405777 1px,transparent 1px),linear-gradient(90deg,#3e405777 1px,transparent 1px);background-size:10% 20%}
+#map8 span{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;font-size:11px;font-weight:700;color:#15171f}
+#map8 small{position:absolute;bottom:2px;right:5px;font-size:10px}.person8{background:#c5b6ff;border-radius:50%}.prop8{background:#ffc18e;border-radius:3px}
+.scene8 output{color:#ffc18e;float:right}.scene8 summary{overflow-wrap:anywhere}.item8{border-top:1px solid #373746}.scene8 a{color:#c5b6ff}
+#stageImage{aspect-ratio:9/16;max-height:65vh;width:auto;max-width:100%;object-fit:contain}.scene8 select{max-width:100%}
+@media(max-width:960px){.scene8{grid-template-columns:1fr 1fr}}
+@media(max-width:660px){.scene8{grid-template-columns:1fr}}
 </style>
-<header><strong><b>◩</b> ReelDesk <small style="color:#ffbc95">0.7</small></strong><span class=push id=saveState>Opening…</span><button onclick="download('ReelDesk-backup.json',db)">Back up</button><button onclick="el('restore').click()">Restore</button><input hidden type=file id=restore accept=".json"></header>
+<header><strong><b>◩</b> ReelDesk <small style="color:#ffbc95">0.8</small></strong><span class=push id=saveState>Opening…</span><button onclick="download('ReelDesk-backup.json',db)">Back up</button><button onclick="el('restore').click()">Restore</button><input hidden type=file id=restore accept=".json"></header>
 <main><nav id=nav></nav><div id=view></div></main><dialog id=modal></dialog>
 <script>
 const el=id=>document.getElementById(id), esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;'),colors=['#ffc88b','#93d6c4','#c6b4ff','#ffaba0','#acd6fa']
@@ -28,8 +36,9 @@ function save(){
 function fail(){el('saveState').textContent='Storage unavailable · Back up now'}
 function download(name,obj){let a=document.createElement('a');a.href=URL.createObjectURL(obj instanceof Blob?obj:new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function fileData(f){return new Promise((ok,no)=>{let r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})}
-el('restore').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f||run)return;try{let d=JSON.parse(await f.text(),(k,v)=>{if(k==='gallery'&&(!Array.isArray(v)||!v.every(row=>validImage(row?.png))))throw Error();if(k==='art'&&(!v||typeof v!=='object'||!Object.values(v).every(url=>typeof url==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(url))))throw Error();return v});if(d.version!==1||!d.scripts.length||!['cast','sets','scripts'].every(k=>Array.isArray(d[k])&&d[k].every(a=>typeof a.name==='string'&&typeof a.id==='string'&&(!a.img||/^data:image\/(png|jpeg|webp);base64,/.test(a.img))))||!d.scripts.every(a=>typeof a.text==='string'&&a.clips&&Object.values(a.clips).every(c=>/^data:audio\//.test(c))))throw Error();if(confirm('Replace this browser’s workspace with this backup?')){for(let s of d.scripts){if(s.snapshot){if(!['cast','sets'].every(k=>Array.isArray(s.snapshot[k])&&s.snapshot[k].every(a=>typeof a.name==='string'&&typeof a.voice!=='object'&&(!a.img||/^data:image\/(png|jpeg|webp);base64,/.test(a.img)))))throw Error()}}
- db=d;for(let s of d.scripts)if(s.status==='Completed'&&!s.snapshot&&!freeze(s))s.status='Draft';current=0;save();show(0)}}catch{alert('Invalid ReelDesk backup')}}
+el('restore').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f||run)return;try{let d=JSON.parse(await f.text(),(k,v)=>{if(k==='gallery'&&(!Array.isArray(v)||!v.every(row=>validImage(row?.png))))throw Error();if(k==='art'&&(!v||typeof v!=='object'||!Object.values(v).every(url=>typeof url==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(url))))throw Error();return v});if(d.stages!==undefined&&(!Array.isArray(d.stages)||!d.stages.every(s=>s&&typeof s.name==='string'&&locations3.includes(s.location)&&Array.isArray(s.props)&&Array.isArray(s.actors)&&s.actors.length<=4&&s.props.length<=8&&s.actors.every(a=>a&&a.design&&typeof a.name==='string')&&s.props.every(p=>p&&propKinds.includes(p.kind))&&(!s.png||validImage(s.png)))))throw Error()
+ if(d.version!==1||!d.scripts.length||!['cast','sets','scripts'].every(k=>Array.isArray(d[k])&&d[k].every(a=>typeof a.name==='string'&&typeof a.id==='string'&&(!a.img||/^data:image\/(png|jpeg|webp);base64,/.test(a.img))))||!d.scripts.every(a=>typeof a.text==='string'&&a.clips&&Object.values(a.clips).every(c=>/^data:audio\//.test(c))))throw Error();if(confirm('Replace this browser’s workspace with this backup?')){for(let s of d.scripts){if(s.snapshot){if(!['cast','sets'].every(k=>Array.isArray(s.snapshot[k])&&s.snapshot[k].every(a=>typeof a.name==='string'&&typeof a.voice!=='object'&&(!a.img||/^data:image\/(png|jpeg|webp);base64,/.test(a.img)))))throw Error()}}
+ db=d;setIndex=0;castKey='';for(let s of d.scripts)if(s.status==='Completed'&&!s.snapshot&&!freeze(s))s.status='Draft';current=0;save();show(0)}}catch{alert('Invalid ReelDesk backup')}}
 function freeze(s){
  let {lines,errors}=parse(s)
  if(errors.length)return false
@@ -270,7 +279,154 @@ async function newStill(editable=false){
  finally{document.querySelectorAll('header, main').forEach(n=>n.inert=false);rendering=false;designPanel();el('progress').textContent=result}
 }
 
-function show(i){if(run)return;clearInterval(previewTimer);tab=i;frame=0;el('nav').innerHTML=[['3D studio',4],['Episodes',0],['Characters & voices',1],['Backgrounds',2],['Usage',3]].map(([x,j])=>`<button class="${i===j?'on':''}" onclick="show(${j})">${x}</button>`).join('')
+const locations3=['Classroom','Bedroom','Office','Street'],propKinds=['Plant','Lamp','Bench','Bookshelf']
+let setIndex=0
+function starterScene(){
+ return {name:'After class',location:'Classroom',time:'Day',angle:0,height:6,lens:64,quality:'Draft',
+ actors:[{name:'Sample A',x:-1.45,depth:.15,scale:95,design:{...studioDefaults,yaw:-18}},
+ {name:'Sample B',x:1.45,depth:0,scale:94,design:{...studioDefaults,cut:'Buns',yaw:24,mood:'Laugh',skin:'A5533F',hair:'24192D',coat:'D05053',accessory:'None'}}],
+ props:[{kind:'Plant',x:-3.4,depth:1.4},{kind:'Lamp',x:3.6,depth:1}]}
+}
+function currentSet(){
+ if(!db.stages?.length)db.stages=[starterScene()]
+ if(!db.stages[setIndex])setIndex=0
+ return db.stages[setIndex]
+}
+function newSet(copy){
+ let original=currentSet(),next=copy?structuredClone(original):{...starterScene(),actors:[],props:[]}
+ delete next.png;delete next.renderKey
+ next.name=copy?original.name+' · copy':'Set '+pad(db.stages.length+1)
+ setIndex=db.stages.push(next)-1;save();setPanel()
+}
+function arrangeActors(){
+ const s=currentSet(),count=s.actors.length
+ if(!count)return
+ const gap=count===4?2.72:3.05
+ s.lens=[0,78,62,48,42][count];s.angle=0;s.height=6
+ s.actors.forEach((a,i)=>{a.x=Number(((i-(count-1)/2)*gap).toFixed(2));a.depth=0;a.scale=count===4?82:95})
+ stageChanged(true)
+}
+function removeStage(){
+ if(!confirm('Delete this scene and its latest render? Published backgrounds and episodes will stay intact.'))return
+ db.stages.splice(setIndex,1)
+ setIndex=Math.max(0,setIndex-1)
+ if(!db.stages.length)db.stages=[{...starterScene(),name:'Untitled set',actors:[],props:[]}]
+ stageChanged(true)
+}
+function stageJob(s){
+ return {location:s.location,time:s.time,quality:s.quality,angle:s.angle,height:s.height,lens:s.lens,
+ actors:s.actors.map(({x,depth,scale,design})=>({x,depth,scale,design})),
+ props:s.props.map(({x,depth,kind})=>({x,depth,kind}))}
+}
+function stageChanged(refresh=false){
+ save()
+ if(refresh)return setPanel()
+ let s=currentSet()
+ el('map8').innerHTML=stageMap(s)
+ el('fresh8').textContent=stageLabel(s)
+}
+function stageLabel(s){
+ if(!validImage(s.png))return 'Example only · Render to see your setup'
+ return s.renderKey===JSON.stringify(stageJob(s))?'Current render':'Earlier render · Settings changed'
+}
+function stageMap(s){
+ return [...s.actors,...s.props].map((item,i)=>{
+ let person=i<s.actors.length
+ let size=person?item.scale*.24:15
+ return `<span title="${esc(person?item.name:item.kind)}" class="${person?'person8':'prop8'}" style="left:${50+Number(item.x)*9}%;top:${64-Number(item.depth)*13}%;width:${size}px;height:${size}px">${person?i+1:String.fromCharCode(65+i-s.actors.length)}</span>`
+ }).join('')+'<small>Camera side</small>'
+}
+function placeCast(index){
+ const s=currentSet(),a=db.cast[index]
+ if(!a||!a.active||s.actors.length>=4)return
+ const x=[0,-2,2,3.8][s.actors.length]
+ s.actors.push({id:a.id,name:a.name,design:settingsFor(a),x,depth:0,scale:95})
+ stageChanged(true)
+}
+function refreshActor(i){
+ const item=currentSet().actors[i],profile=db.cast.find(a=>a.id===item.id)
+ if(!profile)return alert('This profile is unavailable.')
+ item.design={...settingsFor(profile),yaw:item.design.yaw,mood:item.design.mood}
+ stageChanged(true)
+}
+function placeProp(kind){
+ const s=currentSet()
+ if(!propKinds.includes(kind)||s.props.length>=8)return
+ s.props.push({kind,x:s.props.length%2?3:-3,depth:1.5})
+ stageChanged(true)
+}
+function setPanel(){
+ const s=currentSet(),stored=validImage(s.png)
+ function options(items,value){return items.map(v=>`<option ${v===value?'selected':''}>${esc(v)}</option>`).join('')}
+ function select(label,items,property){
+ return `<label>${label}<select onchange="currentSet().${property}=this.value;stageChanged()">${options(items,s[property])}</select></label>`
+ }
+ function slider(label,path,value,min,max,step=1){
+ return `<label>${label} <output>${esc(value)}</output><input type=range min="${min}" max="${max}" step="${step}" value="${esc(value)}" oninput="this.previousElementSibling.value=this.value;currentSet().${path}=Number(this.value);stageChanged()"></label>`
+ }
+ function placement(item,i,person){
+ let list=person?'actors':'props',path=list+'['+i+']'
+ return `<details class=item8 ${i===0?'open':''}><summary>${person?i+1:String.fromCharCode(65+i)} · ${esc(person?item.name:item.kind)}</summary>
+ <div class=pair>${slider('Left / right',path+'.x',item.x,-5,5,.05)}${slider('Depth',path+'.depth',item.depth,-2,4,.05)}</div>
+ ${person?`<div class=pair>${slider('Size %',path+'.scale',item.scale,60,125)}${slider('Turn °',path+'.design.yaw',item.design.yaw,-180,180)}</div>
+ <label>Expression<select onchange="currentSet().actors[${i}].design.mood=this.value;stageChanged()">${options(Object.keys(moodTags),item.design.mood)}</select></label>
+ ${item.id?`<button onclick="refreshActor(${i})">Refresh look</button>`:''}`:''}
+ <button onclick="currentSet().${list}.splice(${i},1);stageChanged(true)">Remove</button></details>`
+ }
+ el('view').innerHTML=`<section class="row heading"><div><small>SCENE DESIGN &nbsp; / &nbsp; 9 × 16</small><h1>Scene studio</h1></div>
+ <select class=push aria-label="Saved scenes" onchange="setIndex=this.selectedIndex;setPanel()">${db.stages.map((a,i)=>`<option ${i===setIndex?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
+ <button onclick="newSet(true)">Duplicate</button><button class=primary onclick="newSet(false)">+ Empty scene</button><button onclick="removeStage()">Delete scene</button></section>
+ <div class="studio3 scene8"><article class=panel><h3>Location</h3>
+ <label>Scene name<input maxlength=64 value="${esc(s.name)}" onchange="currentSet().name=this.value.trim()||'Untitled';this.value=currentSet().name;el('view').querySelector('select').selectedOptions[0].textContent=this.value;save()"></label>
+ <div class=pair>${select('Set',locations3,'location')}${select('Lighting',['Day','Night'],'time')}</div>
+ <h3>Camera</h3>${slider('Viewing angle °','angle',s.angle,-22,22)}${slider('Height','height',s.height,2,10,.1)}${slider('Lens mm','lens',s.lens,42,84)}
+ <h3>Floor plan</h3><div id=map8>${stageMap(s)}</div><p><small>Numbers are characters. Letters are props. This guide shows placement only. Reduce the lens length if a character falls outside the frame.</small></p>
+ ${select('CPU quality',['Draft','Fine'],'quality')}
+ <button class=primary onclick="renderSet(false)">Render scene still</button>
+ <button onclick="renderSet(true)">Download Blender set</button>
+ <p id=setStatus role=status>${location.protocol==='file:'?'Run StartReelDesk.py for Blender rendering.':'Draft 288 × 512 · Fine 540 × 960'}</p></article>
+ <article class="panel stage3"><div class=row><small>CAMERA</small><small class=push id=fresh8>${stageLabel(s)}</small></div>
+ <img id=stageImage src="${stored?s.png:'scene.webp'}" alt="Vertical scene still">
+ ${stored?`<div class=row><a download="Scene.png" href="${s.png}">Save PNG</a><button class=push onclick="publishSet()">Add to backgrounds</button></div><p><small>Publish the current render to use it in an episode. Scenes containing characters keep the full composition.</small></p>`:''}</article>
+ <article class=panel><h3>Cast · ${s.actors.length}/4</h3>
+ <div class=row><select aria-label="Add a cast member" ${s.actors.length>=4?'disabled':''} onchange="placeCast(this.value)"><option value="">+ Add from library</option>${db.cast.map((a,i)=>a.active?`<option value="${i}">${esc(a.name)}</option>`:'').join('')}</select><button onclick="show(1)">Manage cast</button></div>
+ <button onclick="arrangeActors()">Space cast evenly</button>
+ <p><small>Spacing resets camera, size and placement. Scene copies use saved 3D designs. Refresh look pulls profile edits while preserving placement and expression.</small></p>
+ ${s.actors.map((a,i)=>placement(a,i,true)).join('')}
+ <h3>Props · ${s.props.length}/8</h3><select aria-label="Add a prop" ${s.props.length>=8?'disabled':''} onchange="placeProp(this.value)"><option value="">+ Place a prop</option>${options(propKinds,'')}</select>
+ ${s.props.map((a,i)=>placement(a,i,false)).join('')}</article></div>`
+}
+function publishSet(){
+ let s=currentSet()
+ if(!validImage(s.png)||s.renderKey!==JSON.stringify(stageJob(s)))return alert('Render the updated setup first.')
+ let name=s.name.replace(/[\[\]:]/g,' ').replace(/\s+-\s+/g,' ').trim()||'Studio'
+ if(/^SCENE\s/i.test(name))name='Set '+name
+ let base=name,n=2
+ while(db.sets.some(a=>key(a.name)===key(name)))name=base+' '+n++
+ db.sets.push({id:'BG-'+pad(db.sets.length+1),name,img:s.png,composed:s.actors.length>0,notes:s.location+' · '+s.time+' · Scene still'})
+ save();el('setStatus').textContent='Added to the library. Use [BACKGROUND: '+name+'] in your script.'
+}
+async function renderSet(editable){
+ if(rendering)return
+ let s=currentSet(),request=JSON.stringify(stageJob(s)),status=el('setStatus')
+ if(location.protocol==='file:'){status.textContent='Open the studio using StartReelDesk.py first.';return}
+ rendering=true
+ document.querySelectorAll('header,main').forEach(n=>n.inert=true)
+ status.textContent=editable?'Building Blender scene…':'Rendering locally. Keep this window open.'
+ let result
+ try{
+ let response=await fetch(editable?'/scene-model':'/scene',{method:'POST',headers:{'Content-Type':'application/json'},body:request})
+ if(!response.ok)throw Error((await response.text()).slice(0,200))
+ if(response.headers.get('content-type')!==(editable?'application/octet-stream':'image/png'))throw Error('Check the Python launcher version.')
+ let blob=await response.blob()
+ if(editable){download('ReelDesk-set.blend',blob);result='Blender set prepared.'}
+ else{s.png=await fileData(blob);s.renderKey=request;save();result='Render ready. Back up to keep a copy.'}
+ }catch(e){result=e.message}
+ finally{rendering=false;document.querySelectorAll('header,main').forEach(n=>n.inert=false);setPanel();el('setStatus').textContent=result}
+}
+
+function show(i){if(run)return;clearInterval(previewTimer);tab=i;frame=0;el('nav').innerHTML=[['Scene studio',5],['Characters in 3D',4],['Episodes',0],['Characters & voices',1],['Backgrounds',2],['Usage',3]].map(([x,j])=>`<button class="${i===j?'on':''}" onclick="show(${j})">${x}</button>`).join('')
+ if(i===5)return setPanel()
  if(i===4)return designPanel()
  if(i===0)return editor()
  let k=i===1?'cast':'sets',stats=db.scripts.map(parse)
@@ -390,7 +546,7 @@ async function attach(input,i){let f=input.files[0],x=spoken()[i],s=ep();if(!f)r
 function removeClip(i){delete ep().clips[spoken()[i].clip];save();update()}
 function manifest(){let {lines,errors}=parse(ep());if(errors.length)return alert(errors.join('\n'));download(ep().id+'.json',{id:ep().id,title:ep().name,look:anime()?'anime':'classic',cues:lines.map(({actor,bg,clip,...rest})=>({...rest,background:bg.id,character:actor?.id,name:actor?.name,voice:actor?.voice,speed:actor?.speed,recordingAttached:!!ep().clips[clip]}))})}
 let images=new Map()
-function artwork(x){let n=Object.entries(moodTags).find(([m,t])=>[key(m),key(t)].includes(key(x.emotion)))?.[1];return (n&&x.actor.art?.[n])||x.actor.img}
+function artwork(x){if(x.bg?.composed)return undefined;let n=Object.entries(moodTags).find(([m,t])=>[key(m),key(t)].includes(key(x.emotion)))?.[1];return (n&&x.actor.art?.[n])||x.actor.img}
 async function preload(v){await Promise.all([...new Set(v.flatMap(x=>[x.bg,{img:artwork(x)}]))].map(async a=>{if(a?.img&&!images.has(a.img)){let im=new Image();im.src=a.img;await im.decode();images.set(a.img,im)}}))}
 async function move(step){clearInterval(previewTimer);let v=spoken();frame=(frame+step+v.length)%(v.length||1);if(v[frame])el('motion').value=v[frame].motion;timeline();try{await preload(v);if(!run&&el('cv'))draw(spoken()[frame])}catch{el('hint').textContent='Replace unreadable artwork.'}}
 function animeFor(s){return s.look?s.look==='anime':!s.snapshot}
@@ -484,15 +640,18 @@ function draw(x,t=0,p=.5){
  if(im){let z=Math.max(720/im.width,1280/im.height);c.drawImage(im,(720-im.width*z)/2,(1280-im.height*z)/2,im.width*z,im.height*z)}
  else if(anime())rooftop(c,box)
  else{box(45,195,630,455,18,b?.id===db.sets[0]?.id?'#336158':'#7889aa');box(0,805,720,475,0,'#ceb594')}
- box(60,65,600,80,40,'#21242b');txt(b?.name||'ReelDesk',119,36,'white')
+ if(!b?.composed){box(60,65,600,80,40,'#21242b');txt(b?.name||'ReelDesk',119,36,'white')}
  el('counter').textContent=x?(frame+1)+' / '+spoken().length:'0 / 0'
  if(!x){puppet(c,{actor:{name:'R'},motion:'Stand',emotion:'Happy'},0,.5,'#bba3ff');txt('Test a movement',942,43,anime()?'white':'#22252b');txt('Choose a motion and press Test motion',1005,28,anime()?'white':'#22252b');return}
+ if(!b?.composed){
  im=images.get(artwork(x))
  if(im){let z=Math.min(620/im.width,672/im.height);c.drawImage(im,(720-im.width*z)/2,850-im.height*z,im.width*z,im.height*z)}
  else puppet(c,x,t,p,color)
- box(34,850,652,365,38,'#202329');txt(a.name+'  ·  '+x.emotion,922,36,color)
- let size=49,rows;do{c.font='bold '+size+'px system-ui';rows=[''];for(let word of x.text.split(/\s+/)){let next=(rows.at(-1)+' '+word).trim();if(c.measureText(next).width>590&&rows.at(-1))rows.push(word);else rows[rows.length-1]=next}if(rows.length*size*1.25<=225||size<=15)break;size-=2}while(true)
- rows.forEach((t,i)=>txt(t,980+i*Math.min(1.25*size,205/rows.length),Math.min(size,170/rows.length),'white'))
+ }
+ let panelY=b?.composed?1030:850
+ box(34,panelY,652,1220-panelY,38,'#202329');txt(a.name+'  ·  '+x.emotion,panelY+49,33,color)
+ let size=b?.composed?38:49,rows;do{c.font='bold '+size+'px system-ui';rows=[''];for(let word of x.text.split(/\s+/)){let next=(rows.at(-1)+' '+word).trim();if(c.measureText(next).width>590&&rows.at(-1))rows.push(word);else rows[rows.length-1]=next}if(rows.length*size*1.25<=(b?.composed?100:225)||size<=15)break;size-=2}while(true)
+ rows.forEach((t,i)=>txt(t,panelY+99+i*Math.min(1.25*size,(b?.composed?89:205)/rows.length),Math.min(size,(b?.composed?81:170)/rows.length),'white'))
 }
 async function play(record){
  if(run)return;window.speechSynthesis?.cancel();let s=ep(),v=spoken(),errors=parse(s).errors;if(errors.length)return alert(errors.join('\n'))
@@ -509,5 +668,5 @@ async function play(record){
  if(rec)rec.stop();el('hint').textContent='Finished · Review the dialogue and timing.'
  }catch(e){alert('Playback failed. Check artwork, recordings and WebM browser support. '+e.message)}finally{clearInterval(tick);stream?.getTracks().forEach(t=>t.stop());ctx?.close();run=false;document.querySelectorAll('main,header').forEach(n=>n.inert=false)}}
 localVoices();
-try{let r=indexedDB.open('ReelDesk-1',1);r.onupgradeneeded=()=>r.result.createObjectStore('desk');r.onerror=()=>{fail();show(4)};r.onsuccess=()=>{storage=r.result;let q=storage.transaction('desk').objectStore('desk').get('v1');q.onsuccess=()=>{if(q.result)db=q.result;for(let s of db.scripts)if(s.status==='Completed'&&!s.snapshot&&!freeze(s))s.status='Draft';save();show(4)}}}catch{fail();show(4)}
+try{let r=indexedDB.open('ReelDesk-1',1);r.onupgradeneeded=()=>r.result.createObjectStore('desk');r.onerror=()=>{fail();show(5)};r.onsuccess=()=>{storage=r.result;let q=storage.transaction('desk').objectStore('desk').get('v1');q.onsuccess=()=>{if(q.result)db=q.result;for(let s of db.scripts)if(s.status==='Completed'&&!s.snapshot&&!freeze(s))s.status='Draft';save();show(5)}}}catch{fail();show(5)}
 </script></html>

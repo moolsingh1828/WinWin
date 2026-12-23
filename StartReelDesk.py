@@ -16,6 +16,7 @@ HOST = "%s:%d" % ADDRESS
 URL = "http://" + HOST
 BUSY = Lock()
 FILES = {"/": ("ReelDesk.html", "text/html; charset=utf-8"),
+         "/scene.webp": ("scene.webp", "image/webp"),
          "/figure.webp": ("figure.webp", "image/webp"),
          "/portrait.webp": ("portrait.webp", "image/webp")}
 
@@ -59,6 +60,49 @@ def check(raw):
     return out
 
 
+def check_scene(raw):
+    """Accept bounded numeric placement data and validated character settings only."""
+    if not isinstance(raw,dict):
+        raise ValueError()
+
+    def number(item,key,low,high):
+        value=item.get(key)
+        if type(value) not in (int,float) or not low <= value <= high:
+            raise ValueError()
+        return value
+
+    def choice(item,key,options):
+        if item.get(key) not in options:
+            raise ValueError()
+        return item[key]
+
+    def place(item):
+        if not isinstance(item,dict):
+            raise ValueError()
+        return dict(x=number(item,'x',-5,5), depth=number(item,'depth',-2,4))
+
+    out=dict(location=choice(raw,'location',('Classroom','Bedroom','Office','Street')),
+             time=choice(raw,'time',('Day','Night')), angle=number(raw,'angle',-22,22),
+             lens=number(raw,'lens',42,84), height=number(raw,'height',2,10),
+             actors=[], props=[])
+    if not isinstance(raw.get('actors'),list) or len(raw['actors'])>4:
+        raise ValueError()
+    if not isinstance(raw.get('props'),list) or len(raw['props'])>8:
+        raise ValueError()
+    for item in raw['actors']:
+        entry=place(item)
+        entry['scale']=number(item,'scale',60,125)
+        entry['design']=check(item.get('design'))
+        out['actors'].append(entry)
+    for item in raw['props']:
+        entry=place(item)
+        entry['kind']=choice(item,'kind',('Plant','Lamp','Bench','Bookshelf'))
+        out['props'].append(entry)
+    quality=choice(raw,'quality',('Draft','Fine'))
+    out['width'],out['samples']=(288,8) if quality=='Draft' else (540,24)
+    return out
+
+
 def render(executable, settings, editable=False):
     with TemporaryDirectory() as tmp:
         cfg = Path(tmp) / "settings.json"
@@ -91,27 +135,28 @@ class Editor(BaseHTTPRequestHandler):
         self.reply(200, (ROOT / path).read_bytes(), mime)
 
     def do_POST(self):
-        if self.path not in ("/still", "/model") or self.headers.get("Host") != HOST or self.headers.get("Origin") != URL:
+        if self.path not in ("/still", "/model", "/scene", "/scene-model") or self.headers.get("Host") != HOST or self.headers.get("Origin") != URL:
             return self.reply(403, "Open the studio at " + URL)
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if not 0 < size <= 2048 or self.headers.get_content_type() != "application/json":
+            is_set = self.path in ("/scene", "/scene-model")
+            if not 0 < size <= (16384 if is_set else 2048) or self.headers.get_content_type() != "application/json":
                 raise ValueError()
-            settings = check(json.loads(self.rfile.read(size)))
+            settings = (check_scene if is_set else check)(json.loads(self.rfile.read(size)))
         except (TypeError, ValueError):
-            return self.reply(400, "Invalid portrait settings")
+            return self.reply(400, "Invalid render settings")
         exe = blender()
         if not exe:
             return self.reply(503, "Install Blender 4.3 or set BLENDER_PATH to the Blender executable.")
         if not BUSY.acquire(False):
             return self.reply(409, "Another still is rendering. Try again after it finishes.")
         try:
-            data = render(exe, settings, editable=self.path == "/model")
+            data = render(exe, settings, editable=self.path in ("/model", "/scene-model"))
         except (subprocess.SubprocessError, OSError):
             return self.reply(500, "Blender could not render. Check the launcher window for details.")
         finally:
             BUSY.release()
-        self.reply(200, data, "application/octet-stream" if self.path == "/model" else "image/png")
+        self.reply(200, data, "application/octet-stream" if self.path in ("/model", "/scene-model") else "image/png")
 
 
 if __name__ == "__main__":
