@@ -1,3 +1,5 @@
+import KeyframeEditor from './KeyframeEditor.jsx';
+import { putKey } from '../keyframes.js';
 import { sceneReferences, lookLabel, referenceKeys, referenceImages, renderRecords } from '../library.js';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
@@ -54,7 +56,7 @@ export default function VideoStudio({ report, library, download }) {
   const shots = useMemo(() => timeline(story), [story]);
   const total = shots.at(-1).end,
     scene = shots.find((s) => frame < s.end) || shots.at(-1);
-  const cast = positions(scene, layout),
+  const cast = positions(scene, layout, frame),
     actor = cast[selected] || cast[0];
   const profiles = useMemo(() => new Map(library.rows.map((r) => [r.id, r])), [library.rows]);
   const looks = profiles.get(actor?.id)?.looks || [];
@@ -159,20 +161,22 @@ export default function VideoStudio({ report, library, download }) {
     }
   }
   function change(item, values, remember = true) {
-    save(
-      {
-        ...layout,
-        [scene.i + '_' + item.id]: {
-          x: item.x,
-          y: item.y,
-          size: item.size,
-          action: item.action,
-          look: item.look,
-          ...values,
-        },
-      },
-      remember,
-    );
+    const key = scene.i + '_' + item.id;
+    const record = {
+      x: item.x,
+      y: item.y,
+      size: item.size,
+      action: item.action,
+      look: item.look,
+      transition: item.transition,
+      keys: item.keys,
+      keyDuration: scene.durationFrames,
+      ...values,
+    };
+    if (item.keys?.length && ['x', 'y', 'size'].some((k) => k in values)) {
+      record.keys = putKey(item, frame - scene.start, values);
+    }
+    save({ ...layout, [key]: record }, remember);
   }
   function undo() {
     if (!past.length) return;
@@ -218,7 +222,7 @@ export default function VideoStudio({ report, library, download }) {
   }
   return (
     <div className="grid items-start gap-5 md:grid-cols-[minmax(275px,390px)_1fr]">
-      <div className="panel">
+      <div className="panel md:sticky md:top-3">
         <canvas
           className="mx-auto block w-full rounded-xl"
           style={{ maxWidth: 330, touchAction: sample ? 'auto' : 'none' }}
@@ -290,19 +294,37 @@ export default function VideoStudio({ report, library, download }) {
           {!report.valid && (
             <p className="hint">Review pending requests or fix errors in Manifest to unlock My draft.</p>
           )}
-          {shots.map((s) => (
-            <button
-              key={s.i}
-              className={
-                'mt-3 flex w-full items-center gap-3 text-left ' + (scene.i === s.i ? 'selected' : '')
-              }
-              onClick={() => jump(s.start)}
-            >
-              <span className="font-mono text-xs">{String(s.i + 1).padStart(2, '0')}</span>
-              <span className="flex-1">{s.explain_line || s.background}</span>
-              <small>{(s.durationFrames / 30).toFixed(1)} s</small>
-            </button>
-          ))}
+          {!sample && (
+            <div className="mt-3 flex gap-1 overflow-x-auto py-1" role="group" aria-label="Scene durations">
+              {shots.map((s) => (
+                <button
+                  key={s.i}
+                  aria-label={'Go to scene ' + (s.i + 1)}
+                  aria-current={scene.i === s.i ? 'step' : undefined}
+                  style={{ flex: s.durationFrames + ' 0 0%', minWidth: 55, padding: '6px 3px', fontSize: 12 }}
+                  className={scene.i === s.i ? 'selected' : ''}
+                  onClick={() => jump(s.start)}
+                >
+                  {String(s.i + 1).padStart(2, '0')} · {+(s.durationFrames / 30).toFixed(1)}s
+                </button>
+              ))}
+            </div>
+          )}
+          <div style={{ maxHeight: sample ? undefined : 156, overflowY: 'auto' }}>
+            {shots.map((s) => (
+              <button
+                key={s.i}
+                className={
+                  'mt-3 flex w-full items-center gap-3 text-left ' + (scene.i === s.i ? 'selected' : '')
+                }
+                onClick={() => jump(s.start)}
+              >
+                <span className="font-mono text-xs">{String(s.i + 1).padStart(2, '0')}</span>
+                <span className="flex-1">{s.explain_line || s.background}</span>
+                <small>{(s.durationFrames / 30).toFixed(1)} s</small>
+              </button>
+            ))}
+          </div>
           {!sample && (
             <div className="mt-5 border-t border-zinc-700 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -340,8 +362,8 @@ export default function VideoStudio({ report, library, download }) {
               </div>
               {actor && !rigged(actor.id) && (
                 <p className="hint">
-                  Character motion requires the built-in fox or bear. The camera works with uploaded
-                  references.
+                  Uploaded references support position, size and camera presets. Body actions require the
+                  built-in fox or bear.
                 </p>
               )}
               {actor && rigged(actor.id) && actor.action?.startsWith('Walk') && (
@@ -370,6 +392,7 @@ export default function VideoStudio({ report, library, download }) {
                   ))}
                 </select>
               </label>
+              <KeyframeEditor key={scene.i + actor.id} {...{ scene, actor, frame, change, seek, playing }} />
               <label className="mt-3">
                 Scene look
                 <select

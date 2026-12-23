@@ -1,3 +1,4 @@
+import { retime, sampleTrack } from './keyframes.js';
 import { referenceKey } from './library.js';
 // Orthographic ellipsoid rasterizer. The depth buffer lets animated features pass in front of each other.
 const { sin, cos, sqrt, max, min, PI } = Math;
@@ -342,14 +343,20 @@ export function timeline(manifest) {
     return { ...scene, i, start, end: cursor };
   });
 }
-export function positions(scene, layout) {
-  return scene.characters.map((id, i) => ({
-    id,
-    x: (540 * (i + 1)) / (scene.characters.length + 1),
-    y: 504,
-    size: Math.min(390, 495 / scene.characters.length),
-    ...layout[scene.i + '_' + id],
-  }));
+export function positions(scene, layout, frame = scene.start) {
+  return scene.characters.map((id, i) => {
+    const saved = layout[scene.i + '_' + id] || {};
+    const item = {
+      x: (540 * (i + 1)) / (scene.characters.length + 1),
+      y: 504,
+      size: Math.min(390, 495 / scene.characters.length),
+      ...saved,
+      id,
+    };
+    if (!saved.keys?.length) return item;
+    item.keys = retime(saved.keys, saved.keyDuration, scene.durationFrames);
+    return sampleTrack(item, frame - scene.start);
+  });
 }
 export const builtIn = ['bg_night_camp', 'char_bhalu_bhai', 'char_lomdi'];
 export const cameras = ['Gentle drift', 'Locked', 'Push in', 'Pull back', 'Pan left', 'Pan right'];
@@ -393,8 +400,17 @@ export function reuseLayout(layout, previous, scene) {
   const next = { ...layout, [scene.i + '_camera']: layout[previous.i + '_camera'] || cameras[0] };
   for (const item of positions(previous, layout)) {
     if (!scene.characters.includes(item.id)) continue;
-    const { x, y, size, action, look } = item;
-    next[scene.i + '_' + item.id] = { x, y, size, action, look };
+    const { x, y, size, action, look, transition } = item;
+    next[scene.i + '_' + item.id] = {
+      x,
+      y,
+      size,
+      action,
+      look,
+      transition,
+      keys: retime(item.keys, previous.durationFrames, scene.durationFrames),
+      keyDuration: scene.durationFrames,
+    };
   }
   return next;
 }
@@ -432,7 +448,7 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
         bg.height * ratio,
       );
     }
-    for (const item of positions(scene, layout)) {
+    for (const item of positions(scene, layout, frame)) {
       const { id, x, y, size } = item;
       const img = images.get(referenceKey(id, item.look));
       if (!img && !item.look && builtIn.includes(id)) {
