@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>WinWin · Dev Controller</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #1b2135;
+        --muted: #697489;
+        --border: #e4e7ef;
+        --purple: #6945e5;
+        --soft: #f1edff;
+        --green: #078667;
+        --bg: #f6f7fb;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.5 "Segoe UI",
+          Inter,
+          Arial,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        background: white;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 9px 14px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        transition: background 0.14s;
+        white-space: nowrap;
+      }
+      button:hover {
+        background: #f1f2fa;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button:focus-visible,
+      input:focus,
+      textarea:focus,
+      select:focus {
+        outline: 2px solid #9b8af6;
+        outline-offset: 2px;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        vertical-align: middle;
+      }
+      .primary {
+        background: var(--purple);
+        border-color: var(--purple);
+        box-shadow: 0 3px 7px #5b40db25;
+        color: white;
+      }
+      .primary:hover {
+        background: #5836cb;
+      }
+      .plain,
+      .link {
+        background: transparent;
+        border: 0;
+        padding: 6px;
+        color: var(--muted);
+      }
+      .link {
+        color: var(--purple);
+      }
+      .danger {
+        color: #c73250;
+      }
+      .row,
+      .between,
+      .stack,
+      .wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .wrap {
+        flex-wrap: wrap;
+      }
+      .stack {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .muted,
+      small {
+        color: var(--muted);
+      }
+      small {
+        font-size: 12px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 29px;
+        letter-spacing: -1px;
+        font-weight: 700;
+      }
+      h2 {
+        font-size: 17px;
+        letter-spacing: -0.35px;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      p {
+        line-height: 1.6;
+      }
+      code,
+      pre,
+      .mono {
+        font:
+          12px/1.65 Consolas,
+          monospace;
+      }
+      aside {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 224px;
+        padding: 27px 16px 20px;
+        display: flex;
+        flex-direction: column;
+        background: #16182c;
+        color: #c6c9db;
+        overflow: auto;
+        z-index: 2;
+      }
+      .brand {
+        padding: 0 9px;
+        margin-bottom: 34px;
+        color: white;
+        gap: 12px;
+      }
+      .brand strong {
+        font-size: 21px;
+        letter-spacing: -0.6px;
+      }
+      .brand small {
+        display: block;
+        font-size: 11px;
+        color: #aeafc8;
+        letter-spacing: 0.2px;
+        margin-top: -2px;
+      }
+      .brand svg {
+        width: 37px;
+        height: 37px;
+      }
+      nav {
+        display: grid;
+        gap: 5px;
+      }
+      .label {
+        color: #9196b3;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        padding: 12px 13px 7px;
+      }
+      nav button,
+      .foot button {
+        color: inherit;
+        background: transparent;
+        border: none;
+        justify-content: flex-start;
+        padding: 12px 13px;
+        gap: 12px;
+        width: 100%;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      nav button:hover,
+      .foot button:hover {
+        background: #282940;
+      }
+      nav button.on {
+        background: #6d50e6;
+        color: white;
+        box-shadow: 0 2px 5px #120c3526;
+      }
+      .count {
+        margin-left: auto;
+        border-radius: 6px;
+        font-size: 11px;
+        padding: 1px 7px;
+        background: #ffffff18;
+      }
+      .foot {
+        margin-top: auto;
+        padding-top: 34px;
+      }
+      .local {
+        border-top: 1px solid #33354a;
+        margin: 15px 6px 0;
+        padding: 20px 7px 0;
+        font-size: 13px;
+      }
+      .local small {
+        display: block;
+        color: #999db7;
+        margin-left: 19px;
+        margin-top: 3px;
+      }
+      .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #35c598;
+        flex: none;
+      }
+      main {
+        margin-left: 224px;
+      }
+      header {
+        background: white;
+        border-bottom: 1px solid var(--border);
+        min-height: 67px;
+        padding: 12px 3.3%;
+        gap: 14px;
+      }
+      header strong {
+        max-width: 25vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .branch {
+        background: #f6f7fb;
+        padding: 5px 9px;
+        border-radius: 7px;
+        font-size: 12px;
+        color: #60677f;
+        max-width: 28vw;
+        overflow-wrap: anywhere;
+      }
+      #body {
+        padding: 29px 3.3% 50px;
+        max-width: 1550px;
+        margin: auto;
+      }
+      .heading {
+        margin-bottom: 24px;
+      }
+      .heading p {
+        margin-top: 3px;
+        font-size: 13px;
+      }
+      .card {
+        background: white;
+        border: 1px solid var(--border);
+        box-shadow: 0 2px 4px #10194403;
+        border-radius: 15px;
+        overflow: hidden;
+        min-width: 0;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+      .metric {
+        display: block;
+        text-align: left;
+        padding: 18px 20px;
+        font-weight: 500;
+        white-space: normal;
+      }
+      .metric:hover {
+        background: white;
+        border-color: #c7baf6;
+      }
+      .metric b {
+        display: block;
+        font-size: 30px;
+        margin: 8px 0 2px;
+        letter-spacing: -0.9px;
+      }
+      .metric .between {
+        color: #59647b;
+      }
+      .tile {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        border-radius: 10px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 2.05fr) minmax(270px, 1fr);
+        gap: 20px;
+        margin-bottom: 20px;
+      }
+      .pad,
+      .cap {
+        padding: 21px 22px;
+      }
+      .cap {
+        padding-bottom: 16px;
+      }
+      .table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+      }
+      td,
+      th {
+        border-bottom: 1px solid #edf0f5;
+        padding: 14px 12px;
+      }
+      th {
+        font-size: 11px;
+        letter-spacing: 0.3px;
+        color: var(--muted);
+        font-weight: 600;
+        background: #f9fafd;
+        border-top: 1px solid #edf0f5;
+        padding-block: 10px;
+      }
+      td:first-child,
+      th:first-child {
+        padding-left: 22px;
+      }
+      td:last-child,
+      th:last-child {
+        padding-right: 20px;
+      }
+      td {
+        font-size: 13px;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      .task {
+        cursor: pointer;
+      }
+      .task:hover {
+        background: #faf9ff;
+      }
+      .task td:first-child {
+        width: 48%;
+      }
+      .title {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .sub {
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 3px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 9px;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 600;
+        background: #f0f2f7;
+        color: #687388;
+        white-space: nowrap;
+      }
+      .badge i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .b1 {
+        background: #efebff;
+        color: #6647d4;
+      }
+      .b2 {
+        background: #fff3d9;
+        color: #a26306;
+      }
+      .b3 {
+        background: #e3f8f1;
+        color: #038366;
+      }
+      .b4 {
+        background: #ffebef;
+        color: #c53356;
+      }
+      .agent {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .agent svg {
+        width: 22px;
+        height: 22px;
+      }
+      .agent .symbol {
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        width: 29px;
+        height: 29px;
+      }
+      .bar {
+        height: 7px;
+        border-radius: 6px;
+        background: #eff1f7;
+        overflow: hidden;
+      }
+      .bar div {
+        height: 100%;
+        border-radius: 6px;
+      }
+      .line {
+        padding: 14px 0;
+        border-bottom: 1px solid #edf0f5;
+        overflow-wrap: anywhere;
+      }
+      .line:last-child {
+        border: 0;
+      }
+      .line small {
+        overflow-wrap: anywhere;
+      }
+      .strip {
+        display: flex;
+        width: 100%;
+        gap: 3px;
+        height: 12px;
+        border-radius: 6px;
+        overflow: hidden;
+        margin: 13px 0 10px;
+      }
+      .strip i {
+        height: 100%;
+      }
+      .empty {
+        text-align: center;
+        padding: 42px 15px;
+        color: var(--muted);
+      }
+      .empty h3 {
+        color: var(--ink);
+        margin: 10px;
+      }
+      dialog {
+        width: min(590px, 94vw);
+        padding: 0;
+        border: none;
+        border-radius: 18px;
+        max-height: 92vh;
+        color: var(--ink);
+        box-shadow: 0 20px 100px #1713323b;
+      }
+      dialog::backdrop {
+        background: #10172e69;
+        backdrop-filter: blur(3px);
+      }
+      dialog .cap {
+        position: sticky;
+        top: 0;
+        background: white;
+        border-bottom: 1px solid var(--border);
+        z-index: 2;
+      }
+      dialog .pad {
+        gap: 15px;
+      }
+      input,
+      textarea,
+      select {
+        border: 1px solid #dce0ec;
+        background: white;
+        padding: 10px 12px;
+        border-radius: 8px;
+        min-width: 0;
+        font-size: 13px;
+      }
+      input:not([type="checkbox"]),
+      textarea {
+        width: 100%;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 92px;
+      }
+      label {
+        display: grid;
+        gap: 6px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      label > * {
+        font-weight: 400;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 37vh;
+        overflow: auto;
+        background: #f5f6fb;
+        padding: 12px;
+        border-radius: 8px;
+        margin: 0;
+      }
+      .filelist {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: auto;
+        max-height: 155px;
+        margin-top: 8px;
+      }
+      .filelist label {
+        display: flex;
+        padding: 7px 10px;
+        align-items: center;
+        overflow-wrap: anywhere;
+        font-weight: 400;
+      }
+      .filelist label:hover {
+        background: var(--bg);
+      }
+      input[type="checkbox"] {
+        accent-color: var(--purple);
+      }
+      .note {
+        background: #f0edff;
+        color: #5d42b2;
+        padding: 11px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      .warn {
+        background: #fff3dc;
+        color: #915407;
+      }
+      #toast {
+        display: none;
+        position: fixed;
+        bottom: 25px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #202239;
+        border: 0;
+        border-radius: 10px;
+        color: white;
+        padding: 12px 17px;
+        z-index: 6;
+        max-width: 85vw;
+        margin: 0;
+        top: auto;
+        right: auto;
+      }
+      #toast:popover-open {
+        display: block;
+      }
+      .mobile {
+        display: none;
+      }
+      .textbreak {
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+      @media (max-width: 1150px) {
+        aside {
+          width: 191px;
+          padding-inline: 10px;
+        }
+        main {
+          margin-left: 191px;
+        }
+        .cols {
+          grid-template-columns: 1fr;
+        }
+        .metrics {
+          gap: 10px;
+        }
+        .metric {
+          padding: 14px;
+        }
+        .metric .between {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 850px) {
+        aside {
+          display: none;
+        }
+        aside.show {
+          display: flex;
+          box-shadow: 0 0 0 100vw #1d1b3855;
+          width: 225px;
+        }
+        main {
+          margin: 0;
+        }
+        .mobile {
+          display: inline-flex;
+        }
+        .metrics {
+          grid-template-columns: 1fr 1fr;
+        }
+        .desktop {
+          display: none;
+        }
+        header {
+          padding: 10px 3%;
+          min-height: 58px;
+        }
+        .heading {
+          align-items: flex-start;
+          flex-wrap: wrap;
+        }
+        h1 {
+          font-size: 24px;
+        }
+        .metric b {
+          font-size: 25px;
+        }
+        #body {
+          padding-top: 20px;
+        }
+        .branch {
+          max-width: 32vw;
+        }
+        td,
+        th {
+          padding-inline: 6px;
+        }
+        td:first-child,
+        th:first-child {
+          padding-left: 12px;
+        }
+        td:last-child,
+        th:last-child {
+          padding-right: 12px;
+        }
+        .pad,
+        .cap {
+          padding: 16px;
+        }
+        .card {
+          border-radius: 12px;
+        }
+      }
+      @media (max-width: 530px) {
+        header .branch {
+          display: none;
+        }
+        header strong {
+          max-width: 37vw !important;
+        }
+        header .muted {
+          display: none;
+        }
+        .task td:last-child {
+          display: table-cell !important;
+          width: 24px;
+          padding: 0 4px;
+        }
+        .task td:last-child button {
+          padding: 2px;
+        }
+        .table th:last-child {
+          display: table-cell !important;
+        }
+        .table th:nth-child(2) {
+          font-size: 0;
+        }
+        .table th:nth-child(2):after {
+          content: "AI";
+          font-size: 11px;
+        }
+        .task .person,
+        .extra {
+          display: none;
+        }
+        .task td:first-child {
+          width: 56%;
+        }
+        .task td:last-child,
+        th:last-child {
+          display: none;
+        }
+        .task .badge {
+          font-size: 10px;
+          padding: 4px 6px;
+        }
+        .metric {
+          padding: 12px;
+        }
+        .tile {
+          width: 26px;
+          height: 26px;
+        }
+        .metric small {
+          font-size: 11px;
+        }
+        .row {
+          gap: 6px;
+        }
+        .heading {
+          gap: 12px;
+        }
+        .pair {
+          grid-template-columns: 1fr;
+        }
+        header strong {
+          max-width: 26vw;
+        }
+        .task td {
+          font-size: 12px;
+        }
+        .task .agent .symbol {
+          width: 24px;
+          height: 24px;
+        }
+        .heading p {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside id="side"></aside>
+    <main>
+      <header class="between" id="top"></header>
+      <div id="body"></div>
+    </main>
+    <dialog id="modal"></dialog>
+    <div id="toast" popover="manual" role="status"></div>
+    <script>
+      "use strict";
+      const snapshot = JSON.parse('{"data":null}').data;
+      const $ = (s) => document.querySelector(s);
+      const esc = (x) =>
+        String(x ?? "").replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      const demo = {
+        id: "demo",
+        repo: "WinWin",
+        branch: "feature/scene-editor",
+        head: "9ca85fa2dab84ab7970a004d16a61ed1a7bd8042",
+        ahead: 2,
+        behind: 0,
+        upstream: "origin/feature/scene-editor",
+        date: new Date(),
+        conflicts: [],
+        test: { passed: true, date: new Date() },
+        changes: [
+          { code: " M", file: "src/editor.js" },
+          { code: " M", file: "src/camera.js" },
+          { code: "??", file: "tests/assets.js" },
+        ],
+        files: ["src/editor.js", "src/camera.js", "src/render.js", "src/resolver.js", "tests/assets.js"],
+        contents: {
+          "src/camera.js": "export const fps = 30;",
+          "src/resolver.js": "export const maxNewPerEpisode = 2;",
+        },
+        history: [
+          ["9ca85fa", "18 minutes ago", "Save camera positions across scene changes"],
+          ["4ce7a41", "2 hours ago", "Validate character references before export"],
+          ["050faa2", "Yesterday", "Add preview controls to the scene editor"],
+        ],
+      };
+      const d = snapshot || demo;
+      const paths = {
+        overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+        tasks: "M4 5l2 2 3-4M12 6h9M4 12l2 2 3-4M12 13h9M4 19l2 2 3-4M12 20h9",
+        changes: "M5 3h12l3 3v15H5z M9 10h7M12.5 7v6M9 17h7",
+        checks: "M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM8 12l3 3 5-6",
+        patch: "M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5",
+        reports: "M4 3v18h16M9 16v-4m5 4V6m5 10V9",
+        branch: "M6 3v12m0 0a3 3 0 1 0 .01 0M18 3a3 3 0 1 0 .01 0M18 9q0 9-9 9",
+        plus: "M12 5v14M5 12h14",
+        down: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+        arrow: "M4 12h15m-6-6 6 6-6 6",
+        close: "M5 5l14 14M5 19 19 5",
+        menu: "M3 6h18M3 12h18M3 18h18",
+        repo: "M4 4q0-2 2-2h14v16H6q-2 0-2 2z M4 20q0 2 2 2h14M9 6v7l2-2 2 2V6Z",
+        time: "M12 2a10 10 0 1 0 .01 0M12 6v6l4 2",
+        more: "M11 5h2m-2 7h2m-2 7h2",
+        commit: "M2 12h5m10 0h5M12 7a5 5 0 1 0 .01 0",
+        tools: "M4 6h16v13H4z M8 10l2 2-2 2m5 0h3",
+        copy: "M8 8h12v13H8z M4 16H3V3h12v1",
+        refresh: "M21 11a9 9 0 1 0-2 7M21 4v7h-7",
+        team: "M9 4a4 4 0 1 0 .01 0M2 20q0-6 7-6t7 6M16 5q6 3 0 6M18 15q4 0 4 5",
+        help: "M12 2a10 10 0 1 0 .01 0M9 9a3 3 0 1 1 4 3l-1 1v1m0 3v.1",
+      };
+      const icon = (k) =>
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+        paths[k] +
+        '"/></svg>';
+      const agents = ["ChatGPT", "Claude", "Gemini", "Antigravity", "Devin"];
+      const colors = ["#009b7e", "#e1754c", "#4380e9", "#7954df", "#188ebf"];
+      const shapes = [
+        "M12 3l8 4v10l-8 4-8-4V7zM12 3v9l8 5M12 12l-8 5",
+        "M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 3l8 18M3 16l18-8",
+        "M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z",
+        "M3 18Q8 17 12 5Q16 17 21 18M8 18l4-5 4 5",
+        "M5 5h14v14H5zM9 10v3m6-3v3",
+      ];
+      const agent = (i, t = false) =>
+        `<span class="agent" title="${agents[i]}"><span class="symbol" style="background:${colors[i]}15;color:${colors[i]}"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="${i === 2 ? "currentColor" : "none"}"><path d="${shapes[i]}"/></svg></span><span class="${t ? "person" : ""}">${agents[i]}</span></span>`;
+      const states = ["Ready", "In progress", "In review", "Done"];
+      const badge = (s, i = 0) => `<span class="badge b${i}"><i></i>${esc(s)}</span>`;
+      const b = (action, label, k = "", cls = "") =>
+        `<button type="button" data-act="${action}" class="${cls}" ${label ? "" : 'aria-label="' + k + '"'}>${k ? icon(k) : ""}${esc(label)}</button>`;
+      const navs = {
+        overview: "Overview",
+        tasks: "Task board",
+        changes: "Changes",
+        checks: "Checks",
+        patch: "Patch review",
+        reports: "Reports",
+        tools: "Local commands",
+      };
+      const seeds = [
+        "Build the character library",
+        "Cache unchanged scenes",
+        "Plan vertical camera shots",
+        "Test Windows file paths",
+        "Check asset request limits",
+        "Save camera positions",
+      ].map((title, i) => ({
+        id: i + 1,
+        title,
+        owner: i % 5,
+        status: [1, 2, 1, 0, 0, 3][i],
+        files: i < 3 ? [d.files[[0, 2, 1][i]]] : [],
+        goal: "Implement the task in the assigned files and include one focused test.",
+        base: d.head,
+      }));
+      const key = "ww-dev-v1-" + d.id;
+      let tasks = [],
+        page = "overview",
+        filter = -1,
+        owner = -1,
+        volatile = false;
+      try {
+        tasks = JSON.parse(localStorage.getItem(key)) ?? (snapshot ? [] : seeds);
+      } catch {
+        volatile = true;
+        tasks = snapshot ? [] : seeds;
+      }
+      let toastTimer;
+      function toast(msg) {
+        const t = $("#toast");
+        t.textContent = msg;
+        t.showPopover();
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.hidePopover(), 3200);
+      }
+      function save() {
+        try {
+          localStorage.setItem(key, JSON.stringify(tasks));
+        } catch {
+          volatile = true;
+        }
+        render();
+      }
+      const date = (x) =>
+        new Date(x).toLocaleString([], {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      const open = () => tasks.filter((t) => t.status !== 3);
+      const taskID = (t) => "WW-" + String(t.id).padStart(3, "0");
+      function clash(t) {
+        return t.status === 3
+          ? []
+          : open().filter((r) => r.id !== t.id && r.files.some((f) => t.files.includes(f)));
+      }
+      function issue(t) {
+        return t.base !== d.head
+          ? "Old base"
+          : clash(t).length
+            ? "Overlap"
+            : t.files.some((f) => d.changes.some((c) => c.file === f))
+              ? "Local edits"
+              : "";
+      }
+      function table(list) {
+        return !list.length
+          ? `<div class="empty">${icon("tasks")}<h3>No tasks here</h3>${b("new", "New task", "plus")}</div>`
+          : `<table class="table"><thead><tr><th>Task</th><th>Assigned to</th><th>Status</th><th></th></tr></thead><tbody>${list.map((t) => `<tr class="task" data-act="edit:${t.id}"><td><div class="title">${esc(t.title)}</div><div class="sub">${taskID(t)} · ${t.files.length} file${t.files.length === 1 ? "" : "s"} ${issue(t) ? '<span class="danger"> · ' + issue(t) + "</span>" : ""}</div></td><td>${agent(t.owner, true)}</td><td>${badge(states[t.status], t.status)}</td><td>${b("edit:" + t.id, "", "more", "plain")}</td></tr>`).join("")}</tbody></table>`;
+      }
+      function workload() {
+        const active = open(),
+          n = agents.map((_, i) => active.filter((t) => t.owner === i).length);
+        return `<section class="card pad"><div class="between"><h2>Team workload</h2>${icon("team")}</div><div style="margin-top:17px"><strong style="font-size:24px">${active.length}</strong> <span class="muted">open tasks</span></div><div class="strip" style="${active.length ? "" : "background:var(--bg)"}">${n.map((v, i) => (v ? `<i style="flex:${v};background:${colors[i]}"></i>` : "")).join("")}</div>${n.map((v, i) => `<button data-act="owner:${i}" class="between plain" style="padding:10px 0;width:100%;color:inherit">${agent(i)}<span class="mono">${v}</span></button>`).join("")}<small>Assignments are tracked on this device.</small></section>`;
+      }
+      function historyList() {
+        return `<section class="card pad"><div class="between"><h2>Recent commits</h2><small>${esc(d.branch)}</small></div>${d.history.map(([hash, when, ...msg]) => `<div class="line between"><div class="row">${icon("commit")}<span class="textbreak">${esc(msg.join(" "))}</span></div><div class="row"><small class="extra" style="white-space:nowrap">${esc(when)}</small><code style="color:var(--purple)">${esc(hash)}</code></div></div>`).join("")}</section>`;
+      }
+      function metric(title, n, detail, k, c, p) {
+        return `<button class="card metric" data-act="go:${p}"><span class="between">${title}<span class="tile" style="color:${c};background:${c}13">${icon(k)}</span></span><b>${n}</b><small>${detail}</small></button>`;
+      }
+      const testLabel = !d.test ? "Not run" : d.test.stale ? "Stale" : d.test.passed ? "Passed" : "Failed";
+      function overview() {
+        const a = open(),
+          done = tasks.length - a.length;
+        return `<div class="metrics">${metric("Open tasks", a.length, done + " completed", "tasks", "#7952e6", "tasks")}${metric("Changed files", d.changes.length, d.conflicts.length + " Git conflicts", "changes", "#377de4", "changes")}${metric("Commits ahead", d.ahead ?? "—", d.upstream ? d.behind + " behind upstream" : "No upstream", "branch", "#d58925", "changes")}${metric("Project tests", testLabel, d.test ? date(d.test.date) : "Run from local tools", "checks", testLabel === "Failed" ? "#c63144" : "#009b7e", "checks")}</div><div class="cols"><section class="card"><div class="cap between"><h2>Open tasks</h2>${b("go:tasks", "View all", "arrow", "link")}</div>${table(a.slice(0, 5))}</section>${workload()}</div>${historyList()}`;
+      }
+      const opts = (items, v, all) =>
+        (all ? '<option value="-1">' + all + "</option>" : "") +
+        items
+          .map((x, i) => '<option value="' + i + '" ' + (v === i ? "selected" : "") + ">" + x + "</option>")
+          .join("");
+      const pane = (title, body) =>
+        '<section class="card pad stack"><h2>' + title + "</h2>" + body + "</section>";
+      function board() {
+        return `<section class="card"><div class="cap between wrap"><h2>Tasks · ${tasks.length}</h2><div class="wrap"><select aria-label="Filter by assistant" id="owner">${opts(agents, owner, "All assistants")}</select><select aria-label="Filter by status" id="filter">${opts(states, filter, "All statuses")}</select></div></div>${table(tasks.filter((t) => (owner < 0 || owner === t.owner) && (filter < 0 || filter === t.status)))}</section>`;
+      }
+      function changes() {
+        return (
+          pane(
+            "Working tree",
+            `<p class="muted">Snapshot of Git status · first column is staged, second is unstaged. ?? means untracked.</p>${
+              d.changes
+                .map(
+                  (c) =>
+                    `<div class="between line"><div class="row"><code style="white-space:pre">${esc(c.code)}</code><strong class="textbreak">${esc(c.file)}</strong></div><small>${
+                      open()
+                        .filter((t) => t.files.includes(c.file))
+                        .map((t) => agents[t.owner])
+                        .join(", ") || "Unassigned"
+                    }</small></div>`,
+                )
+                .join("") || '<div class="empty">Clean working tree</div>'
+            }<div class="wrap">${b("go:tools", "Export tracked patch", "tools")}${b("go:patch", "Review patch", "patch")}${b("commit", "Prepare commit", "commit")}</div>`,
+          ) +
+          "<br>" +
+          historyList()
+        );
+      }
+      function checks() {
+        const rows = [
+          ["Git conflicts", d.conflicts.map((x) => x.file)],
+          [
+            "Overlapping file assignments",
+            open()
+              .filter((t) => clash(t).length)
+              .map((t) => taskID(t) + " overlaps " + clash(t).map(taskID).join(", ")),
+          ],
+          [
+            "Outdated task bases",
+            open()
+              .filter((t) => t.base !== d.head)
+              .map(taskID),
+          ],
+          [
+            "Tracked files with local changes in tasks",
+            open()
+              .filter((t) => t.files.some((f) => d.changes.some((c) => c.file === f)))
+              .map(taskID),
+          ],
+        ];
+        return pane(
+          "Workspace checks",
+          rows
+            .map(
+              ([name, errors]) =>
+                `<div class="line"><div class="between"><h3>${name}</h3>${badge(errors.length ? errors.length + " flagged" : "Clear", errors.length ? 2 : 3)}</div><small>${esc(errors.join(" · "))}</small></div>`,
+            )
+            .join("") +
+            `<div class="between line"><h3>npm test</h3>${badge(testLabel, testLabel === "Passed" ? 3 : testLabel === "Failed" ? 4 : 0)}</div><div>${b("go:tools", "View test command", "tools")}</div>`,
+        );
+      }
+      const q = (s) => "'" + s.replaceAll("'", "''") + "'";
+      const command = (op = "") =>
+        "node " + q(d.script || ".\\controller.js") + " " + q(d.cwd || "C:\\Projects\\WinWin") + " " + op;
+      const ops = [
+        [
+          "Refresh snapshot",
+          "--open",
+          "Read the current checkout again. Reopen the dashboard to see the latest data.",
+        ],
+        [
+          "Fetch origin",
+          "--sync --open",
+          "Update remote tracking references. Your branch and working files stay in place.",
+        ],
+        [
+          "Run project tests",
+          "--test --open",
+          "Runs npm test in your project. Only run tests in a trusted checkout.",
+        ],
+        [
+          "Export tracked patch",
+          "--changes",
+          "Export tracked staged and unstaged edits relative to HEAD. Review for private data.",
+        ],
+        ["Write workspace report", "--report", "Save local Git status and test metadata as JSON."],
+      ];
+      function tools() {
+        return pane(
+          "PowerShell commands",
+          '<div class="note">Copy a command into Windows PowerShell. The offline page cannot execute shell commands.' +
+            (snapshot
+              ? ""
+              : " These sample paths are placeholders. Use Start.cmd to connect your own checkout.") +
+            "</div>" +
+            ops
+              .map(
+                ([name, op, desc], i) =>
+                  `<div class="line"><div class="between"><h3>${name}</h3>${b("copyop:" + i, "Copy", "copy", "link")}</div><small>${desc}</small><pre>${esc(command(op))}</pre></div>`,
+              )
+              .join(""),
+        );
+      }
+      function patch() {
+        return pane(
+          "Inspect a unified diff",
+          `<p class="muted">Choose a .patch or .diff to preview the edits locally. Use Git for the definitive check.</p><input type="file" id="patch" aria-label="Choose a patch" accept=".patch,.diff"><div id="diff"></div>`,
+        );
+      }
+      function reports() {
+        return pane(
+          "Local exports",
+          `<p>Download a compact handoff or save a task backup before switching browsers or moving the controller.</p><div class="wrap">${b("report", "Handoff report", "down", "primary")}${b("backup", "Back up tasks", "down")}</div><hr style="width:100%;border:1px solid var(--bg)"><label>Restore task backup<input type="file" accept=".json" id="restore"></label><small>Only backups for this checkout can be restored. Existing tasks will be replaced after confirmation.</small>`,
+        );
+      }
+      function render() {
+        const nav = (k) =>
+          `<button class="${page === k ? "on" : ""}" data-act="go:${k}">${icon(k)}${navs[k]}${["tasks", "changes"].includes(k) ? '<span class="count">' + (k === "tasks" ? open().length : d.changes.length) + "</span>" : ""}</button>`;
+        $("#side").innerHTML =
+          `<div class="brand row"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#7755f4"/><path d="M7 12l7 17 6-13 6 13 7-17" stroke="#fff" stroke-width="4" stroke-linejoin="round" fill="none"/></svg><div><strong>WinWin</strong><small>Dev Controller</small></div></div><nav><div class="label">Workspace</div>${Object.keys(navs).slice(0, 4).map(nav).join("")}<div class="label" style="margin-top:18px">Tools</div>${Object.keys(navs).slice(4).map(nav).join("")}</nav><div class="foot">${b("help", "Quick start", "help")}<div class="local"><div class="row"><i class="dot"></i>Local mode</div><small>Offline · No AI calls</small></div></div>`;
+        $("#top").innerHTML =
+          `<div class="row">${b("toggle", "", "menu", "plain mobile")}${icon("repo")}<strong>${esc(d.repo)}</strong><span class="muted">/</span><span class="branch row">${icon("branch")}${esc(d.branch)}</span></div><div class="row">${snapshot ? '<small class="desktop">Snapshot · ' + date(d.date) + "</small>" : b("help", "Demo data", "", "badge b2")}${b("go:tools", "", "refresh", "plain")}</div>`;
+        const subtitles = {
+          overview: "Track assignments, review changes and prepare handoffs.",
+          tasks: "Assign work and export only the context each assistant needs.",
+          changes: "Review files before committing through GitHub Desktop.",
+          checks: "Check task ownership, commit versions and test results.",
+          patch: "Examine returned changes before applying them.",
+          reports: "Keep a portable record of this workspace.",
+          tools: "Run Git operations locally with Node.js.",
+        };
+        $("#body").innerHTML =
+          `<div class="heading between"><div><h1>${page === "overview" ? "Workspace overview" : navs[page]}</h1><p class="muted">${subtitles[page]}</p></div><div class="row">${["overview", "tasks"].includes(page) ? b("new", "New task", "plus", "primary") : ""}</div></div>${volatile ? '<p class="note warn">Browser storage unavailable. Back up tasks before leaving.</p>' : ""}${{ overview, tasks: board, changes, checks, patch, reports, tools }[page]()}`;
+      }
+      const modal = $("#modal");
+      function show(title, body) {
+        modal.innerHTML = `<div class="cap between"><h2>${esc(title)}</h2>${b("close", "", "close", "plain")}</div><div class="pad stack">${body}</div>`;
+        if (!modal.open) modal.showModal();
+        modal.scrollTop = 0;
+      }
+      function download(name, text) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      }
+      async function copy(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          toast("Copied to clipboard");
+        } catch {
+          show("Copy manually", "<textarea readonly>" + esc(text) + "</textarea>");
+          $("textarea").select();
+        }
+      }
+      function edit(t) {
+        const a = t || {
+          id: Math.max(0, ...tasks.map((r) => r.id)) + 1,
+          owner: Math.max(0, owner),
+          status: 0,
+          goal: "",
+          title: "",
+          files: [],
+          base: d.head,
+        };
+        const choices = [...new Set([...a.files, ...d.files])];
+        show(
+          t ? taskID(t) + " · Edit task" : "New task",
+          `
+ <label>Task title<input id="title" maxlength="110" placeholder="e.g. Validate missing character files" value="${esc(a.title)}"></label>
+ <div class="pair"><label>Assigned to<select id="who">${opts(agents, a.owner)}</select></label><label>Status<select id="status">${opts(states, a.status)}</select></label></div>
+ <label>Instructions and acceptance criteria<textarea id="goal" maxlength="5000" placeholder="What should change? How will you verify it?">${esc(a.goal)}</textarea></label>
+ <div><div class="between"><h3>Assigned files</h3><small id="selected"></small></div><input aria-label="Find files" id="search" placeholder="Filter source files"><div class="filelist">${choices.map((f, i) => `<label><input type="checkbox" data-idx="${i}" ${a.files.includes(f) ? "checked" : ""}>${esc(f)}${Object.hasOwn(d.contents, f) ? "" : " <small>Path only</small>"}</label>`).join("") || "<small>No supported source files found.</small>"}</div></div>
+ <div id="error" role="alert"></div>
+ ${a.base !== d.head ? '<label class="row"><input id="rebase" type="checkbox">I reviewed the new HEAD and want to update the task base.</label>' : ""}
+ <div class="between wrap">${t ? b("delete:" + a.id, "Delete", "", "plain danger") : "<span></span>"}<div class="wrap">${b("preview", "Save & preview", "down")}${b("save", "Save task", "", "primary")}</div></div>`,
+        );
+        const selected = () =>
+          Array.from(modal.querySelectorAll("[data-idx]:checked"), (x) => choices[x.dataset.idx]);
+        const read = () => ({
+          ...a,
+          title: $("#title").value.trim(),
+          owner: +$("#who").value,
+          status: +$("#status").value,
+          goal: $("#goal").value.trim(),
+          files: selected(),
+          base: $("#rebase")?.checked ? d.head : a.base,
+        });
+        function update() {
+          const v = read(),
+            over = clash(v);
+          $("#selected").textContent = v.files.length + " selected";
+          $("#error").innerHTML = over.length
+            ? '<div class="note warn">Shared with ' +
+              over.map(taskID).join(", ") +
+              ". Coordinate edits before exporting.</div>"
+            : issue(v)
+              ? '<div class="note warn">' + issue(v) + " · Packages use committed HEAD content.</div>"
+              : "";
+        }
+        modal.querySelectorAll("select,input[type=checkbox]").forEach((el) => (el.onchange = update));
+        update();
+        $("#search").oninput = (e) =>
+          modal
+            .querySelectorAll(".filelist label")
+            .forEach(
+              (l) =>
+                (l.style.display = l.textContent.toLowerCase().includes(e.target.value.toLowerCase())
+                  ? ""
+                  : "none"),
+            );
+        for (const act of ["save", "preview"])
+          modal.querySelector('[data-act="' + act + '"]').onclick = () => {
+            const v = read();
+            if (!v.title) {
+              $("#title").focus();
+              $("#error").textContent = "Enter a task title.";
+              return;
+            }
+            if (act === "preview" && v.base !== d.head) {
+              $("#error").textContent = "Review the new HEAD before exporting.";
+              return;
+            }
+            if (t) tasks = tasks.map((r) => (r.id === v.id ? v : r));
+            else tasks.unshift(v);
+            save();
+            if (act === "preview") preview(v);
+            else modal.close();
+          };
+      }
+      function preview(t) {
+        const head = [
+          taskID(t) + " · " + t.title,
+          "Project: " + d.repo + " / " + d.branch,
+          "WinWin-Base: " + t.base,
+          "Assignee: " + agents[t.owner],
+          t.goal,
+          "Scope: " + (t.files.join(", ") || "Planning only"),
+          "Use plain JS/JSX. Keep changes focused. Return a unified Git diff with the WinWin-Base header above, plus a short test result. Do not push.",
+        ].join("\n");
+        const files = t.files.filter((f) => Object.hasOwn(d.contents, f));
+        show(
+          "Review handoff",
+          `<div class="note">Check for private data before sharing. Source comes from the last committed snapshot. ${t.files.length - files.length} assigned files have paths only.</div>${files.length ? '<label class="row"><input type="checkbox" id="source">Include selected committed source</label>' : ""}<small id="size"></small><pre id="prompt"></pre><div class="between wrap">${b("edit:" + t.id, "Back")}${b("copyprompt", "Copy prompt", "copy")}${b("package", "Download .md", "down", "primary")}</div>`,
+        );
+        function update() {
+          const text =
+            head +
+            ($("#source")?.checked
+              ? files.map((f) => "\n\n--- " + f + " ---\n" + d.contents[f]).join("")
+              : "");
+          $("#prompt").textContent = text;
+          $("#size").textContent =
+            text.length.toLocaleString() +
+            " characters · " +
+            new Blob([text]).size.toLocaleString() +
+            " bytes";
+        }
+        update();
+        if ($("#source")) $("#source").onchange = update;
+        $("[data-act=package]").onclick = () =>
+          download(taskID(t) + "-" + agents[t.owner] + ".md", $("#prompt").textContent);
+      }
+      function inspect(file, text) {
+        const match = text.match(/^WinWin-Base: ([a-f0-9]{40,64})\r?$/m);
+        const affected = [
+          ...new Set([...text.matchAll(/^(?:\+\+\+ b\/|--- a\/)([^\n\r\t]+)/gm)].map((m) => m[1])),
+        ];
+        const overlap = affected.filter((f) => d.changes.some((c) => c.file === f));
+        const status = !match
+          ? "Missing base commit"
+          : match[1] !== d.head
+            ? "Outdated base"
+            : !affected.length
+              ? "No standard diff paths"
+              : overlap.length
+                ? "Overlaps local changes"
+                : "Base matches snapshot";
+        $("#diff").innerHTML =
+          `<div class="stack"><div class="note ${status.startsWith("Base") ? "" : "warn"}">${status} · ${affected.length} paths</div><small>${esc(affected.join(", "))}</small><pre>${esc(text)}</pre><label>Patch path in PowerShell<input id="path" value="${esc(file.name)}"></label><small>Enter the full saved path. Run the check before applying. Applying requires a clean feature branch and matching base.</small><pre id="checkcmd"></pre><div class="wrap">${b("checkcmd", "Copy check command", "copy", "primary")}${status.startsWith("Base") ? b("applycmd", "Copy apply command", "copy") : ""}</div></div>`;
+        const update = () => ($("#checkcmd").textContent = command("--check " + q($("#path").value)));
+        $("#path").oninput = update;
+        update();
+      }
+      document.addEventListener("change", async (e) => {
+        const x = e.target;
+        if (x.id === "owner" || x.id === "filter") {
+          if (x.id === "owner") owner = +x.value;
+          else filter = +x.value;
+          render();
+        }
+        if (!["patch", "restore"].includes(x.id) || !x.files[0]) return;
+        try {
+          const file = x.files[0];
+          if (file.size > 2000000) throw Error("Choose a file under 2 MB.");
+          const txt = await file.text();
+          if (!x.isConnected) return;
+          if (x.id === "patch") return inspect(file, txt);
+          const v = JSON.parse(txt),
+            ids = new Set();
+          if (
+            v.id !== d.id ||
+            !Array.isArray(v.tasks) ||
+            v.tasks.length > 1000 ||
+            !v.tasks.every(
+              (t) =>
+                t &&
+                Number.isSafeInteger(t.id) &&
+                t.id > 0 &&
+                !ids.has(t.id) &&
+                ids.add(t.id) &&
+                Number.isInteger(t.owner) &&
+                agents[t.owner] &&
+                Number.isInteger(t.status) &&
+                states[t.status] &&
+                [t.title, t.goal, t.base].every((x) => typeof x === "string") &&
+                Array.isArray(t.files) &&
+                t.files.every((f) => typeof f === "string"),
+            )
+          )
+            throw Error("Invalid backup or wrong checkout.");
+          if (confirm("Replace local tasks with " + v.tasks.length + " saved tasks?")) {
+            tasks = v.tasks;
+            save();
+            toast("Tasks restored");
+          }
+        } catch (err) {
+          toast(err.message);
+        }
+      });
+      document.addEventListener("click", (e) => {
+        const el = e.target.closest("[data-act]");
+        if (!el) {
+          if (!e.target.closest("aside")) $("#side").classList.remove("show");
+          return;
+        }
+        const [act, arg] = el.dataset.act.split(":");
+        if (act === "toggle") return $("#side").classList.toggle("show");
+        $("#side").classList.remove("show");
+        if (act === "go" || act === "owner") {
+          page = act === "owner" ? "tasks" : arg;
+          owner = act === "owner" ? +arg : -1;
+          filter = -1;
+          render();
+          window.scrollTo(0, 0);
+        }
+        if (act === "new") edit();
+        if (act === "edit") edit(tasks.find((t) => t.id === +arg));
+        if (act === "delete" && confirm("Delete this task?")) {
+          tasks = tasks.filter((t) => t.id !== +arg);
+          save();
+          modal.close();
+        }
+        if (act === "close") modal.close();
+        if (act === "copyprompt") copy($("#prompt").textContent);
+        if (act === "copyop") copy(command(ops[arg][1]));
+        if (act === "checkcmd") copy($("#checkcmd").textContent);
+        if (act === "applycmd") copy(command("--apply " + q($("#path").value)));
+        if (act === "backup") download("tasks.json", JSON.stringify({ id: d.id, tasks }, null, 2));
+        if (act === "report")
+          download(
+            "handoff.md",
+            [
+              d.repo + " · " + d.branch,
+              d.head,
+              date(d.date),
+              "npm test · " + testLabel,
+              "Git changes",
+              ...d.changes.map((c) => c.code + " " + c.file),
+              "Tasks",
+              ...tasks.map((t) =>
+                [taskID(t), agents[t.owner], t.title, states[t.status], issue(t), t.files.join(", ")]
+                  .filter(Boolean)
+                  .join(" · "),
+              ),
+            ].join("\n"),
+          );
+        if (act === "commit")
+          show(
+            "Prepare a commit",
+            `<p>Review the changes in GitHub Desktop and select the files to commit. This page does not stage or push files.</p><label>Commit draft<textarea id="draft">${esc("Update " + d.changes.length + " paths on " + d.branch + "\n\n" + d.changes.map((c) => c.code + " " + c.file).join("\n"))}</textarea></label>${b("draft", "Copy draft", "copy", "primary")}`,
+          );
+        if (act === "draft") copy($("#draft").value);
+        if (act === "help")
+          show(
+            "Connect a local repository",
+            `<p>${snapshot ? "This is a local Git snapshot." : "This interactive demo uses sample tasks and repository data."}</p><p>1. Extract the controller outside your project. Install Git and Node.js 22.12 or newer.</p><p>2. Double-click <strong>Start.cmd</strong> on Windows. Select the root folder of your Git checkout.</p><p>3. Use <strong>New task</strong> to choose an assistant and files. Preview the handoff before sharing.</p><p>4. Use <strong>Local commands</strong> to refresh the snapshot or run tests. Task data stays in this browser. Export a backup before moving files.</p><div class="note">Generated dashboards may contain source code. Keep the local folder private.</div>`,
+          );
+      });
+      render();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "winwin-dev-controller",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node controller.js",
+    "dev:status": "node controller.js",
+    "dev:sync": "node controller.js --sync",
+    "dev:changes": "node controller.js --changes",
+    "dev:validate": "node controller.js --check",
+    "dev:test": "node controller.js --test",
+    "dev:report": "node controller.js --report",
+    "test": "node --test controller.test.js"
+  }
+}
