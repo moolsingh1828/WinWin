@@ -5,6 +5,7 @@ import ManifestImporter from './components/ManifestImporter.jsx';
 import AudioPlanner from './components/AudioPlanner.jsx';
 import { resolveManifest } from './resolver.js';
 
+import VideoStudio from './components/VideoStudio.jsx';
 import CharacterLibrary, { useLibrary } from './components/CharacterLibrary.jsx';
 import { extendCatalog, newScene } from './library.js';
 
@@ -133,14 +134,18 @@ function App() {
       </header>
       <main className="mx-auto max-w-7xl px-5 py-7 sm:px-9">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          {tab >= 2 ? 'Production library' : 'Registry-First Delta Video Compiler'}
+          {tab === 4
+            ? 'Video studio'
+            : tab >= 2
+              ? 'Production library'
+              : 'Registry-First Delta Video Compiler'}
         </h1>
         <p className="mt-2 text-sm text-zinc-400">
           Reuse your catalog, review new assets and plan narration before rendering locally.
         </p>
         <nav className="my-6 flex flex-wrap items-center gap-2 border-b border-[#30383b] pb-4">
-          {['Characters', 'Backgrounds', 'Manifest', 'Audio plan'].map((label, pos) => {
-            const i = (pos + 2) % 4;
+          {['Characters', 'Backgrounds', 'Manifest', 'Audio plan', 'Video studio'].map((label, pos) => {
+            const i = [2, 3, 0, 1, 4][pos];
             return (
               <button
                 key={label}
@@ -148,7 +153,7 @@ function App() {
                 className={tab === i ? 'primary' : ''}
                 disabled={i === 1 && !report.valid && tab !== 1}
                 onClick={() => {
-                  if (tab === i || (tab >= 2 && !guard.current())) return;
+                  if (tab === i || ((tab === 2 || tab === 3) && !guard.current())) return;
                   if (i === 1 && report.valid) revise(report.manifest);
                   setTab(i);
                 }}
@@ -160,7 +165,7 @@ function App() {
           <button
             disabled={!active.backgrounds.length}
             onClick={() => {
-              if (tab >= 2 && !guard.current()) return;
+              if ((tab === 2 || tab === 3) && !guard.current()) return;
               const title = prompt(
                 'Name your new script. This replaces your current draft. Export it first if you want to keep it.',
               );
@@ -180,7 +185,9 @@ function App() {
           </button>
           <span className="ml-auto font-mono text-xs text-zinc-400">9:16 · 1080 × 1920 · 30 FPS</span>
         </nav>
-        {tab === 0 ? (
+        {tab === 4 ? (
+          <VideoStudio {...{ report, library, download }} />
+        ) : tab === 0 ? (
           <ManifestImporter
             registry={active}
             {...{ report, decide, download }}

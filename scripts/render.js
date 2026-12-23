@@ -1,0 +1,103 @@
+import { readFileSync, mkdirSync, existsSync, renameSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { painter, demo, timeline, draftPainter } from '../src/jugnu.js';
+import { extendCatalog, profile } from '../src/library.js';
+import { resolveManifest } from '../src/resolver.js';
+async function render() {
+  const { createCanvas, loadImage } = await import('@napi-rs/canvas').catch(() => {
+    throw Error('Run npm install --no-save --no-package-lock @napi-rs/canvas@1.2.1 first.');
+  });
+  const file = process.argv[2];
+  const canvas = createCanvas(1080, 1920);
+  const images = new Map();
+  let story = demo,
+    paint;
+  if (file) {
+    const { manifest, records, layout } = JSON.parse(readFileSync(file, 'utf8'));
+    const rows = records.map(profile);
+    const seed = JSON.parse(readFileSync(new URL('../public/registry.json', import.meta.url), 'utf8'));
+    const report = resolveManifest(manifest, extendCatalog(seed, rows), {}, { fromExport: true });
+    if (!report.valid) throw Error(JSON.stringify(report.errors));
+    story = report.manifest;
+    for (const id of new Set(story.scenes.flatMap((s) => [s.background, ...s.characters]))) {
+      const row = rows.find((r) => r.id === id);
+      if (!row?.image) throw Error('Missing image for ' + id);
+      images.set(id, await loadImage(Buffer.from(row.image.split(',')[1], 'base64')));
+    }
+    paint = draftPainter(canvas, images, layout || {});
+  } else paint = painter(canvas, () => createCanvas(1, 1));
+  mkdirSync('out', { recursive: true });
+  const name = 'out/' + (file ? 'draft' : 'Jugnu');
+  const destination = name + '.mp4',
+    temp = name + '.' + process.pid + '.mp4';
+  if (existsSync(destination)) throw Error('Move ' + destination + ' before rendering again.');
+  const child = spawn(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgba',
+      '-s',
+      '1080x1920',
+      '-r',
+      '30',
+      '-i',
+      'pipe:0',
+      '-an',
+      '-vf',
+      'scale=out_color_matrix=bt709,format=yuv420p',
+      '-colorspace',
+      'bt709',
+      '-color_primaries',
+      'bt709',
+      '-color_trc',
+      'bt709',
+      '-c:v',
+      'libx264',
+      '-threads',
+      '4',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '17',
+      '-movflags',
+      '+faststart',
+      temp,
+    ],
+    { stdio: ['pipe', 'ignore', 'inherit'] },
+  );
+  const finished = once(child, 'close')
+    .then(([code]) => code)
+    .catch(() => -1);
+  child.stdin.on('error', () => {});
+  try {
+    await once(child, 'spawn');
+    for (const shot of timeline(story)) {
+      console.log('Scene', shot.i + 1, '·', shot.durationFrames, 'frames');
+      for (let i = shot.start; i < shot.end; i++) {
+        if (file) paint(shot, i);
+        else paint(i / 30);
+        const pixels = canvas.getContext('2d').getImageData(0, 0, 1080, 1920).data;
+        await new Promise((resolve, reject) => child.stdin.write(pixels, (e) => (e ? reject(e) : resolve())));
+      }
+    }
+    child.stdin.end();
+    if ((await finished) !== 0) throw Error('FFmpeg encoding failed.');
+    renameSync(temp, destination);
+    console.log('Saved', destination);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await finished;
+    rmSync(temp, { force: true });
+  }
+}
+render().catch((e) => {
+  console.error(
+    e.code === 'ENOENT' && e.path === 'ffmpeg' ? 'Install FFmpeg and add it to PATH.' : e.message,
+  );
+  process.exitCode = 1;
+});
