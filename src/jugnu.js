@@ -1,3 +1,4 @@
+import { referenceKey } from './library.js';
 // Orthographic ellipsoid rasterizer. The depth buffer lets animated features pass in front of each other.
 const { sin, cos, sqrt, max, min, PI } = Math;
 const clamp = (x) => max(0, min(1, x));
@@ -392,8 +393,8 @@ export function reuseLayout(layout, previous, scene) {
   const next = { ...layout, [scene.i + '_camera']: layout[previous.i + '_camera'] || cameras[0] };
   for (const item of positions(previous, layout)) {
     if (!scene.characters.includes(item.id)) continue;
-    const { x, y, size, action } = item;
-    next[scene.i + '_' + item.id] = { x, y, size, action };
+    const { x, y, size, action, look } = item;
+    next[scene.i + '_' + item.id] = { x, y, size, action, look };
   }
   return next;
 }
@@ -433,8 +434,8 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
     }
     for (const item of positions(scene, layout)) {
       const { id, x, y, size } = item;
-      const img = images.get(id);
-      if (!img && builtIn.includes(id)) {
+      const img = images.get(referenceKey(id, item.look));
+      if (!img && !item.look && builtIn.includes(id)) {
         const bear = id === 'char_bhalu_bhai',
           z = size / 344,
           time = frame / 30;

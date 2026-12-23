@@ -1,3 +1,4 @@
+import { sceneReferences, lookLabel, referenceKeys, referenceImages, renderRecords } from '../library.js';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   cameras,
@@ -55,32 +56,37 @@ export default function VideoStudio({ report, library, download }) {
     scene = shots.find((s) => frame < s.end) || shots.at(-1);
   const cast = positions(scene, layout),
     actor = cast[selected] || cast[0];
-  const rigged = (id) => builtIn.includes(id) && !images.has(id);
+  const profiles = useMemo(() => new Map(library.rows.map((r) => [r.id, r])), [library.rows]);
+  const looks = profiles.get(actor?.id)?.looks || [];
+  const rigged = (id) =>
+    builtIn.includes(id) && !profiles.get(id)?.image && !layout[scene.i + '_' + id]?.look;
   const cameraKey = scene.i + '_camera';
-  const required = [...new Set(shots.flatMap((s) => [s.background, ...s.characters]))];
+  const required = referenceKeys(shots, layout);
+  const requiredJSON = JSON.stringify(required);
   const missing = sample ? [] : required.filter((id) => !images.has(id) && !builtIn.includes(id));
   useEffect(() => {
     if (sample) return;
     let alive = true;
+    const sources = referenceImages(library.rows);
     const map = new Map();
-    Promise.all(
-      library.rows
-        .filter((r) => r.image && required.includes(r.id))
-        .map(async (r) => {
-          const img = new Image();
-          img.src = r.image;
-          try {
-            await img.decode();
-            map.set(r.id, img);
-          } catch {}
-        }),
-    ).then(() => {
+    async function decode() {
+      for (const key of JSON.parse(requiredJSON)) {
+        if (!alive) return;
+        if (!sources.has(key)) continue;
+        const img = new Image();
+        img.src = sources.get(key);
+        try {
+          await img.decode();
+          map.set(key, img);
+        } catch {}
+      }
       if (alive) loaded(map);
-    });
+    }
+    decode();
     return () => {
       alive = false;
     };
-  }, [sample, library.rows, story]);
+  }, [sample, library.rows, requiredJSON]);
   useEffect(() => {
     draw.current = duo
       ? taaliPainter(canvas.current)
@@ -156,7 +162,14 @@ export default function VideoStudio({ report, library, download }) {
     save(
       {
         ...layout,
-        [scene.i + '_' + item.id]: { x: item.x, y: item.y, size: item.size, action: item.action, ...values },
+        [scene.i + '_' + item.id]: {
+          x: item.x,
+          y: item.y,
+          size: item.size,
+          action: item.action,
+          look: item.look,
+          ...values,
+        },
       },
       remember,
     );
@@ -357,6 +370,32 @@ export default function VideoStudio({ report, library, download }) {
                   ))}
                 </select>
               </label>
+              <label className="mt-3">
+                Scene look
+                <select
+                  aria-label="Scene look"
+                  value={actor.look || ''}
+                  onChange={(e) => change(actor, { look: e.target.value })}
+                >
+                  <option value="">
+                    Default ·{' '}
+                    {rigged(actor.id) || (!profiles.get(actor.id)?.image && builtIn.includes(actor.id))
+                      ? 'Built-in character'
+                      : 'Master image'}
+                  </option>
+                  {actor.look && !looks.some((l) => l.key === actor.look) && (
+                    <option disabled value={actor.look}>
+                      Missing look · choose another
+                    </option>
+                  )}
+                  {looks.map((l, i) => (
+                    <option value={l.key} key={l.key}>
+                      {i + 1} · {lookLabel(l)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!looks.length && <p className="hint">Add expression, pose and outfit images in Characters.</p>}
               <label>
                 Size
                 <input
@@ -374,7 +413,21 @@ export default function VideoStudio({ report, library, download }) {
             </div>
           )}
           {!!missing.length && (
-            <p className="mt-3 text-amber-200">Upload references for {missing.join(', ')}</p>
+            <p className="mt-3 text-amber-200">
+              {shots.map((s) => {
+                const absent = sceneReferences(s, s.i, layout).filter((key) => missing.includes(key));
+                return absent.length ? (
+                  <span className="block" key={s.i}>
+                    Scene {s.i + 1} ·{' '}
+                    {absent
+                      .map((key) =>
+                        key.includes(':') ? 'Choose another look for ' + key.split(':')[0] : 'Upload ' + key,
+                      )
+                      .join(', ')}
+                  </span>
+                ) : null;
+              })}
+            </p>
           )}
           {error && <p role="alert">{error}</p>}
         </section>
@@ -401,9 +454,7 @@ export default function VideoStudio({ report, library, download }) {
                   download('render.json', {
                     manifest: story,
                     layout,
-                    records: library.rows
-                      .filter((r) => required.includes(r.id))
-                      .map(({ id, image }) => ({ id, image })),
+                    records: renderRecords(library.rows, required),
                   })
                 }
               >

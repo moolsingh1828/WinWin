@@ -132,3 +132,34 @@ test('Copy previous layout changes only shared actors and camera', () => {
   assert.equal(copy['1_char_bhalu_bhai'], undefined);
   assert.equal(layout['1_camera'], undefined);
 });
+
+test('Two scenes can show different still references for the same actor', async (t) => {
+  let createCanvas;
+  try {
+    ({ createCanvas } = await import('@napi-rs/canvas'));
+  } catch {
+    return t.skip('Canvas not installed');
+  }
+  const { draftPainter } = await import('../src/jugnu.js');
+  const colors = new Map();
+  for (const color of ['red', 'blue']) {
+    const swatch = createCanvas(1, 1),
+      g = swatch.getContext('2d');
+    g.fillStyle = color;
+    g.fillRect(0, 0, 1, 1);
+    colors.set('char_lomdi:' + color, swatch);
+  }
+  const scenes = timeline(demo),
+    canvas = createCanvas(270, 480);
+  const draw = draftPainter(
+    canvas,
+    colors,
+    { '0_char_lomdi': { look: 'red' }, '1_char_lomdi': { look: 'blue' } },
+    () => createCanvas(1, 1),
+  );
+  const pixel = () => Array.from(canvas.getContext('2d').getImageData(135, 252, 1, 1).data);
+  draw(scenes[0], 0);
+  assert.deepEqual(pixel(), [255, 0, 0, 255]);
+  draw(scenes[1], 90);
+  assert.deepEqual(pixel(), [0, 0, 255, 255]);
+});

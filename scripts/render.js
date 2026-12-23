@@ -11,7 +11,7 @@ import {
   timeline,
   draftPainter,
 } from '../src/jugnu.js';
-import { extendCatalog, profile } from '../src/library.js';
+import { extendCatalog, profile, referenceImages, referenceKeys } from '../src/library.js';
 import { resolveManifest } from '../src/resolver.js';
 async function render() {
   const { createCanvas, loadImage } = await import('@napi-rs/canvas').catch(() => {
@@ -30,11 +30,12 @@ async function render() {
     const report = resolveManifest(manifest, extendCatalog(seed, rows), {}, { fromExport: true });
     if (!report.valid) throw Error(JSON.stringify(report.errors));
     story = report.manifest;
-    for (const id of new Set(story.scenes.flatMap((s) => [s.background, ...s.characters]))) {
-      const row = rows.find((r) => r.id === id);
-      if (!row?.image && builtIn.includes(id)) continue;
-      if (!row?.image) throw Error('Missing image for ' + id);
-      images.set(id, await loadImage(Buffer.from(row.image.split(',')[1], 'base64')));
+    const sources = referenceImages(rows);
+    for (const key of referenceKeys(story.scenes, layout || {})) {
+      const src = sources.get(key);
+      if (!src && builtIn.includes(key)) continue;
+      if (!src) throw Error('Missing image for ' + key);
+      images.set(key, await loadImage(Buffer.from(src.split(',')[1], 'base64')));
     }
     paint = draftPainter(canvas, images, layout || {}, () => createCanvas(1, 1));
   } else paint = (duo ? taaliPainter : painter)(canvas, () => createCanvas(1, 1));

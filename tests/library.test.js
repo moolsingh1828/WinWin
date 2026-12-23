@@ -49,3 +49,41 @@ test('Custom catalog retains two-request cap', () => {
   };
   assert.ok(resolveManifest(input, catalog).errors.some((e) => e.code === 'cap'));
 });
+
+import { referenceImages, referenceKeys, renderRecords } from '../src/library.js';
+const happy = { key: 'happy1', expression: 'Happy', image: 'data:image/png;base64,AAAA' };
+const wave = { key: 'wave1', pose: 'Waving', outfit: 'नीला', image: 'data:image/png;base64,BBBB' };
+test('Old profiles and labelled looks survive backup validation', () => {
+  const saved = profile({ ...actor, looks: [happy, wave] });
+  const restored = restoreRecords({ format: 'winwin-library-1', records: [saved, { id: 'char_aarya' }] });
+  assert.deepEqual(restored[0], saved);
+  assert.deepEqual(restored[1].looks, []);
+  assert.equal(restored[0].looks[1].outfit, 'नीला');
+  assert.deepEqual(extendCatalog(seed, [saved]), extendCatalog(seed, [actor]));
+});
+test('Invalid looks cannot be imported as local images', () => {
+  for (const looks of [
+    [happy, happy],
+    [{ ...happy, image: 'https://example.org' }],
+    [{ ...happy, key: '../../x' }],
+    [{ ...happy, expression: '  ' }],
+    null,
+  ]) {
+    assert.throws(() => profile({ ...actor, looks }));
+  }
+  assert.throws(() => profile({ ...place, looks: [wave] }));
+});
+test('Render data includes exactly the requested looks, without unused master or voice', () => {
+  const scenes = Array.from({ length: 2 }, () => ({ background: place.id, characters: [actor.id] }));
+  const row = profile({ ...actor, image: 'data:image/png;base64,CCCC', looks: [happy, wave] });
+  const layout = { '0_char_atharv': { look: happy.key }, '1_char_atharv': { look: happy.key } };
+  const keys = referenceKeys(scenes, layout);
+  assert.deepEqual(keys, [place.id, 'char_atharv:happy1']);
+  const records = renderRecords([row], keys);
+  assert.equal(records[0].looks.length, 1);
+  assert.equal(records[0].image, '');
+  assert.equal(records[0].voice, undefined);
+  assert.equal(referenceImages(records.map(profile)).get('char_atharv:happy1'), happy.image);
+  delete layout['1_char_atharv'];
+  assert.equal(renderRecords([row], referenceKeys(scenes, layout))[0].image, row.image);
+});

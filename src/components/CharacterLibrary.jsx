@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { blank, profile, makeId, kind, restoreRecords, editScene, newScene } from '../library.js';
+import { lookLabel, blank, profile, makeId, kind, restoreRecords, editScene, newScene } from '../library.js';
 
 const DB = 'winwin-catalog-v1';
 function transact(db, batch, insert = false) {
@@ -63,7 +63,7 @@ export function useLibrary() {
   async function commit(batch, insert = false) {
     if (status !== 'Ready') throw Error('Device storage unavailable. Reopen with site storage enabled.');
     const records = await transact(db.current, batch.map(profile), insert);
-    setRows(records);
+    setRows(records.map(profile));
   }
   return { rows, commit, status };
 }
@@ -178,7 +178,10 @@ export default function CharacterLibrary({
     editor = useRef(null),
     upload = useRef(null);
   const old = byId.get(selected) || blank(selected);
-  const dirty = Object.keys(old).some((k) => form[k] !== old[k]);
+  const dirty =
+    Object.keys(old).some((k) => k !== 'looks' && form[k] !== old[k]) ||
+    form.looks.length !== old.looks.length ||
+    form.looks.some((l, i) => Object.keys(l).some((k) => l[k] !== old.looks[i][k]));
   const ready = status === 'Ready' && !busy;
   guard.current = () => !busy && (!dirty || confirm('Discard unsaved profile edits?'));
   useEffect(() => {
@@ -202,7 +205,7 @@ export default function CharacterLibrary({
     (a) =>
       (filter === 'All' ||
         (filter === 'Archived' ? a.archived : !a.archived && (filter !== 'Missing image' || !a.image))) &&
-      [a.id, a.name, a.alias, a.voice, a.setting, a.light]
+      [a.id, a.name, a.alias, a.voice, a.setting, a.light, ...a.looks.map(lookLabel)]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -224,6 +227,22 @@ export default function CharacterLibrary({
     }));
     warn('');
     notify('');
+  }
+  function changeLooks(fn) {
+    setForm((f) => ({ ...f, looks: fn(f.looks) }));
+    notify('');
+    warn('');
+  }
+  async function addLooks(files) {
+    const added = [];
+    for (const file of files) {
+      const image = await readImage(file);
+      const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =>
+        b.toString(16).padStart(2, '0'),
+      ).join('');
+      added.push({ key, expression: '', pose: '', outfit: '', image });
+    }
+    changeLooks((list) => [...list, ...added]);
   }
   async function run(job) {
     working(true);
@@ -274,7 +293,10 @@ export default function CharacterLibrary({
         )
       )
         return;
-      for (const r of batch) await imageCheck(r.image);
+      for (const r of batch) {
+        await imageCheck(r.image);
+        for (const l of r.looks) await imageCheck(l.image);
+      }
       await commit(batch);
       const first = batch.find((r) => kind(r.id) === group) || old;
       select(first.id);
@@ -364,6 +386,11 @@ export default function CharacterLibrary({
                   <span className="min-w-0 break-words">
                     {a.name}
                     <code>{a.id}</code>
+                    {a.looks.length > 0 && (
+                      <span className="mr-1 text-xs text-lime-200">
+                        {a.looks.length} {a.looks.length === 1 ? 'look' : 'looks'} ·{' '}
+                      </span>
+                    )}
                     <span className="text-xs font-normal text-zinc-400">
                       {a.archived
                         ? 'Archived'
@@ -499,6 +526,99 @@ export default function CharacterLibrary({
                   </label>
                 ))}
               </div>
+            )}
+            {people && (
+              <section className="rounded-xl border border-zinc-700 p-3">
+                <div className="flex items-center justify-between">
+                  <h3>Character looks</h3>
+                  <span className="badge">{form.looks.length}</span>
+                </div>
+                <p className="hint">
+                  Upload one complete image per look. Add at least one label, then save the character. Choose
+                  a look for each scene in Video studio.
+                </p>
+                <label className="mt-3">
+                  Add looks · 4 MB each
+                  <input
+                    aria-label="Add looks"
+                    type="file"
+                    multiple
+                    disabled={!ready}
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files);
+                      e.target.value = '';
+                      if (files.length) run(() => addLooks(files));
+                    }}
+                  />
+                </label>
+                {form.looks.map((look, index) => {
+                  const edit = (values) =>
+                    changeLooks((list) => list.map((l) => (l.key === look.key ? { ...l, ...values } : l)));
+                  return (
+                    <div key={look.key} className="mt-4 border-t border-zinc-700 pt-3">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="text-sm">Look {index + 1}</span>
+                        <button
+                          type="button"
+                          className="plain"
+                          disabled={!ready}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                'Remove this look? Scenes using it will need a new selection after you save.',
+                              )
+                            )
+                              changeLooks((list) => list.filter((l) => l.key !== look.key));
+                          }}
+                        >
+                          Remove look
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-[32%_1fr] items-center gap-3">
+                        <img
+                          className="w-full rounded-lg bg-zinc-900 object-contain"
+                          style={{ maxHeight: 185 }}
+                          src={look.image}
+                          alt={lookLabel(look) || 'New look'}
+                        />
+                        <div>
+                          {[
+                            ['expression', 'Expression', 'Happy'],
+                            ['pose', 'Pose', 'Standing'],
+                            ['outfit', 'Outfit', 'School uniform'],
+                          ].map(([k, title, example]) => (
+                            <label key={k}>
+                              {title}
+                              <input
+                                aria-label={title + ' ' + (index + 1)}
+                                maxLength={48}
+                                value={look[k]}
+                                placeholder={example}
+                                onChange={(e) => edit({ [k]: e.target.value })}
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                      <label className="mt-2">
+                        Replace image
+                        <input
+                          type="file"
+                          disabled={!ready}
+                          aria-label={'Replace look ' + (index + 1)}
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(e) => {
+                            const file = e.target.files[0];
+                            e.target.value = '';
+                            if (file) run(async () => edit({ image: await readImage(file) }));
+                          }}
+                        />
+                      </label>
+                    </div>
+                  );
+                })}
+              </section>
             )}
             <label>
               {people ? 'Personality & appearance' : 'Lighting & camera notes'}

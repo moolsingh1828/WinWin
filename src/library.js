@@ -24,13 +24,28 @@ export function blank(id = '') {
     .slice(1)
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
     .join(' ');
-  return { id, name, alias: '', notes: '', voice: '', setting: '', light: '', archived: false, image: '' };
+  return {
+    id,
+    name,
+    alias: '',
+    notes: '',
+    voice: '',
+    setting: '',
+    light: '',
+    archived: false,
+    image: '',
+    looks: [],
+  };
 }
 export function profile(input) {
   if (!input || typeof input.id !== 'string' || input.id.length > 80 || !validID.test(input.id))
     throw Error('Use char_ or bg_ followed by lowercase English letters, numbers and single underscores.');
   const out = blank(input.id);
   for (const k of Object.keys(out)) {
+    if (k === 'looks') {
+      out.looks = validateLooks(input.looks === undefined ? [] : input.looks, input.id);
+      continue;
+    }
     const v = input[k] ?? out[k];
     if (typeof v !== typeof out[k]) throw Error('Invalid field: ' + k);
     if (typeof v === 'string' && v.length > (k === 'notes' ? 1500 : k === 'image' ? 5600000 : 100))
@@ -38,7 +53,7 @@ export function profile(input) {
     out[k] = typeof v === 'string' ? v.trim() : v;
   }
   if (!out.name) throw Error('Enter a display name.');
-  if (out.image && !/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/]+={0,2}$/.test(out.image))
+  if (out.image && !imagePattern.test(out.image))
     throw Error('Only PNG, JPG and WebP references are supported.');
   if (
     !['', 'Indoor', 'Outdoor', 'Mixed'].includes(out.setting) ||
@@ -88,4 +103,54 @@ export function newScene(background, index) {
     bgm_duck_db: -12,
     durationFrames: 90,
   };
+}
+
+export const lookLabel = (look) => [look.expression, look.pose, look.outfit].filter(Boolean).join(' · ');
+const imagePattern = /^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/]+={0,2}$/;
+function validateLooks(list, id) {
+  if (!Array.isArray(list) || (list.length && kind(id) !== 'characters'))
+    throw Error('Only character profiles can have looks.');
+  const ids = new Set();
+  return list.map((item) => {
+    if (typeof item?.key !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(item.key) || ids.has(item.key))
+      throw Error('Invalid or duplicate look ID.');
+    ids.add(item.key);
+    if (typeof item.image !== 'string' || item.image.length > 5600000 || !imagePattern.test(item.image))
+      throw Error('Choose a PNG, JPG or WebP for each look.');
+    const clean = { key: item.key, image: item.image };
+    for (const k of ['expression', 'pose', 'outfit']) {
+      const value = item[k] ?? '';
+      if (typeof value !== 'string' || value.length > 48) throw Error('Invalid ' + k + ' label.');
+      clean[k] = value.trim();
+    }
+    if (!lookLabel(clean)) throw Error('Give each look an expression, pose or outfit label.');
+    return clean;
+  });
+}
+export function referenceKey(id, look) {
+  return look ? id + ':' + look : id;
+}
+export function sceneReferences(scene, index, layout) {
+  return [
+    scene.background,
+    ...scene.characters.map((id) => referenceKey(id, layout[index + '_' + id]?.look)),
+  ];
+}
+export function referenceKeys(scenes, layout = {}) {
+  return [...new Set(scenes.flatMap((s, i) => sceneReferences(s, i, layout)))];
+}
+export function renderRecords(rows, keys) {
+  const used = new Set(keys);
+  return rows.flatMap(({ id, image, looks = [] }) => {
+    const selected = looks.filter((l) => used.has(referenceKey(id, l.key)));
+    return used.has(id) || selected.length ? [{ id, image: used.has(id) ? image : '', looks: selected }] : [];
+  });
+}
+export function referenceImages(rows) {
+  const images = new Map();
+  for (const row of rows) {
+    if (row.image) images.set(row.id, row.image);
+    for (const l of row.looks || []) images.set(referenceKey(row.id, l.key), l.image);
+  }
+  return images;
 }
