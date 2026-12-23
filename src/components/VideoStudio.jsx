@@ -485,6 +485,19 @@ export default function VideoStudio({ report, library, download }) {
               </button>
             </>
           )}
+          {!sample && (
+            <div className="my-3 rounded-lg border border-zinc-700 p-3">
+              <h3>Reuse unchanged scenes</h3>
+              <p className="hint">Check for cached shots and missing audio without creating a video.</p>
+              <code className="block text-sm text-lime-200">npm run plan</code>
+              <p className="hint">
+                Build only changed shots and assemble a new silent MP4. Private scene files stay in
+                out/scene-cache. Use npm run delta -- --refresh after changing system fonts.
+              </p>
+              <code className="block text-sm text-lime-200">npm run delta</code>
+              <p className="hint">For a full render without caching, use the command below.</p>
+            </div>
+          )}
           <code className="block text-sm text-lime-200">
             npm run render{duo ? ' -- --taali' : sample ? '' : ' -- render.json'}
           </code>

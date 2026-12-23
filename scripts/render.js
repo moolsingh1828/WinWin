@@ -1,3 +1,4 @@
+import { rendererVersion, planScenes, assemble } from './cache.js';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -11,38 +12,81 @@ import {
   timeline,
   draftPainter,
 } from '../src/jugnu.js';
-import { extendCatalog, profile, referenceImages, referenceKeys } from '../src/library.js';
+import { extendCatalog, profile, referenceImages, referenceKeys, sceneReferences } from '../src/library.js';
 import { resolveManifest } from '../src/resolver.js';
 async function render() {
+  const args = process.argv.slice(2);
+  const flags = args.filter((a) => a.startsWith('--'));
+  const files = args.filter((a) => !a.startsWith('--'));
+  const duo = flags.includes('--taali');
+  const planOnly = flags.includes('--plan');
+  const delta = planOnly || flags.includes('--delta') || flags.includes('--refresh');
+  if (
+    flags.some((f) => !['--taali', '--plan', '--delta', '--refresh'].includes(f)) ||
+    files.length > 1 ||
+    (duo && (delta || files.length))
+  )
+    throw Error('Choose a render.json file or --taali.');
+  const file = files[0] || (delta ? 'render.json' : null);
+  let story = duo ? taali : demo,
+    layout = {},
+    sources = new Map(),
+    plan;
+  if (file) {
+    const input = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    layout = input.layout || {};
+    const rows = input.records.map(profile);
+    const seed = JSON.parse(readFileSync(new URL('../public/registry.json', import.meta.url), 'utf8'));
+    const report = resolveManifest(input.manifest, extendCatalog(seed, rows), {}, { fromExport: true });
+    if (!report.valid) throw Error(JSON.stringify(report.errors));
+    story = report.manifest;
+    sources = referenceImages(rows);
+    if (delta) {
+      plan = await planScenes(story, layout, sources, rendererVersion(), {
+        refresh: flags.includes('--refresh'),
+      });
+      for (const p of plan) {
+        console.log('Scene', p.i + 1, p.action, p.earlier === undefined ? '' : 'scene ' + (p.earlier + 1));
+        if (p.missing.length) console.warn('Missing planned audio (silent export)', p.missing.join(', '));
+      }
+      console.log(
+        'Frames requiring rendering',
+        plan.reduce((n, p) => n + (p.action === 'build' ? p.frames : 0), 0),
+      );
+      if (planOnly) return;
+    }
+  }
   const { createCanvas, loadImage } = await import('@napi-rs/canvas').catch(() => {
     throw Error('Run npm install --no-save --no-package-lock @napi-rs/canvas@1.2.1 first.');
   });
-  const duo = process.argv[2] === '--taali';
-  const file = duo ? null : process.argv[2];
   const canvas = createCanvas(1080, 1920);
-  const images = new Map();
-  let story = duo ? taali : demo,
-    paint;
-  if (file) {
-    const { manifest, records, layout } = JSON.parse(readFileSync(file, 'utf8'));
-    const rows = records.map(profile);
-    const seed = JSON.parse(readFileSync(new URL('../public/registry.json', import.meta.url), 'utf8'));
-    const report = resolveManifest(manifest, extendCatalog(seed, rows), {}, { fromExport: true });
-    if (!report.valid) throw Error(JSON.stringify(report.errors));
-    story = report.manifest;
-    const sources = referenceImages(rows);
-    for (const key of referenceKeys(story.scenes, layout || {})) {
+  const shots = timeline(story);
+  async function paintDraft(keys) {
+    const images = new Map();
+    for (const key of keys) {
       const src = sources.get(key);
       if (!src && builtIn.includes(key)) continue;
       if (!src) throw Error('Missing image for ' + key);
       images.set(key, await loadImage(Buffer.from(src.split(',')[1], 'base64')));
     }
-    paint = draftPainter(canvas, images, layout || {}, () => createCanvas(1, 1));
-  } else paint = (duo ? taaliPainter : painter)(canvas, () => createCanvas(1, 1));
+    return draftPainter(canvas, images, layout, () => createCanvas(1, 1));
+  }
+  if (delta) {
+    await assemble(plan, async (i, destination) => {
+      const paint = await paintDraft(sceneReferences(story.scenes[i], i, layout));
+      await encode(canvas, [shots[i]], paint, destination, true, false, true);
+    });
+    return;
+  }
+  const paint = file
+    ? await paintDraft(referenceKeys(story.scenes, layout))
+    : (duo ? taaliPainter : painter)(canvas, () => createCanvas(1, 1));
   mkdirSync('out', { recursive: true });
   const name = 'out/' + (file ? 'draft' : duo ? 'Taali' : 'Jugnu');
-  const destination = name + '.mp4',
-    temp = name + '.' + process.pid + '.mp4';
+  await encode(canvas, shots, paint, name + '.mp4', !!file, duo, false);
+}
+async function encode(canvas, shots, paint, destination, file, duo, segment) {
+  const temp = destination + '.' + process.pid + '.mp4';
   if (existsSync(destination)) throw Error('Move ' + destination + ' before rendering again.');
   const sound = temp + '.pcm';
   if (duo) writeFileSync(sound, Buffer.from(taaliScore().buffer));
@@ -80,6 +124,7 @@ async function render() {
       'veryfast',
       '-crf',
       '17',
+      ...(segment ? ['-bf', '0', '-video_track_timescale', '30000'] : []),
       '-movflags',
       '+faststart',
       temp,
@@ -92,7 +137,7 @@ async function render() {
   child.stdin.on('error', () => {});
   try {
     await once(child, 'spawn');
-    for (const shot of timeline(story)) {
+    for (const shot of shots) {
       console.log('Scene', shot.i + 1, '·', shot.durationFrames, 'frames');
       for (let i = shot.start; i < shot.end; i++) {
         if (file) paint(shot, i);

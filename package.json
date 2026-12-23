@@ -10,7 +10,9 @@
     "dev": "npm run build && vite preview --host 127.0.0.1",
     "build": "node scripts/build_episode.js --build-ui",
     "episode": "node scripts/build_episode.js",
-    "render": "node scripts/render.js"
+    "render": "node scripts/render.js",
+    "plan": "node scripts/render.js --plan",
+    "delta": "node scripts/render.js --delta"
   },
   "dependencies": {
     "react": "^19.2.0",

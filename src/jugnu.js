@@ -454,7 +454,7 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
       if (!img && !item.look && builtIn.includes(id)) {
         const bear = id === 'char_bhalu_bhai',
           z = size / 344,
-          time = frame / 30;
+          time = (frame - scene.start) / 30;
         const pose = poseAt(item, scene, frame);
         const facing = pose.walk ? (item.action === 'Walk left' ? -0.7 : 0.7) : x < 270 ? 0.5 : -0.5;
         const art = fox(g, z * scale * camera.zoom, time + (bear ? 0.66 : 0), facing, 0, { bear, ...pose });

@@ -1,3 +1,4 @@
+import Production from './components/Production.jsx';
 import React, { useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'tailwindcss/tailwind.css';
@@ -134,34 +135,38 @@ function App() {
       </header>
       <main className="mx-auto max-w-7xl px-5 py-7 sm:px-9">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          {tab === 4
-            ? 'Video studio'
-            : tab >= 2
-              ? 'Production library'
-              : 'Registry-First Delta Video Compiler'}
+          {tab === 5
+            ? 'Production overview'
+            : tab === 4
+              ? 'Video studio'
+              : tab >= 2
+                ? 'Production library'
+                : 'Registry-First Delta Video Compiler'}
         </h1>
         <p className="mt-2 text-sm text-zinc-400">
           Reuse your catalog, review new assets and plan narration before rendering locally.
         </p>
         <nav className="my-6 flex flex-wrap items-center gap-2 border-b border-[#30383b] pb-4">
-          {['Characters', 'Backgrounds', 'Manifest', 'Audio plan', 'Video studio'].map((label, pos) => {
-            const i = [2, 3, 0, 1, 4][pos];
-            return (
-              <button
-                key={label}
-                aria-pressed={tab === i}
-                className={tab === i ? 'primary' : ''}
-                disabled={i === 1 && !report.valid && tab !== 1}
-                onClick={() => {
-                  if (tab === i || ((tab === 2 || tab === 3) && !guard.current())) return;
-                  if (i === 1 && report.valid) revise(report.manifest);
-                  setTab(i);
-                }}
-              >
-                0{pos + 1} &nbsp;{label}
-              </button>
-            );
-          })}
+          {['Characters', 'Backgrounds', 'Manifest', 'Audio plan', 'Video studio', 'Production'].map(
+            (label, pos) => {
+              const i = [2, 3, 0, 1, 4, 5][pos];
+              return (
+                <button
+                  key={label}
+                  aria-pressed={tab === i}
+                  className={tab === i ? 'primary' : ''}
+                  disabled={i === 1 && !report.valid && tab !== 1}
+                  onClick={() => {
+                    if (tab === i || ((tab === 2 || tab === 3) && !guard.current())) return;
+                    if (i === 1 && report.valid) revise(report.manifest);
+                    setTab(i);
+                  }}
+                >
+                  0{pos + 1} &nbsp;{label}
+                </button>
+              );
+            },
+          )}
           <button
             disabled={!active.backgrounds.length}
             onClick={() => {
@@ -185,7 +190,9 @@ function App() {
           </button>
           <span className="ml-auto font-mono text-xs text-zinc-400">9:16 · 1080 × 1920 · 30 FPS</span>
         </nav>
-        {tab === 4 ? (
+        {tab === 5 ? (
+          <Production {...{ registry, library, report, update, storageKey, setTab, download }} />
+        ) : tab === 4 ? (
           <VideoStudio {...{ report, library, download }} />
         ) : tab === 0 ? (
           <ManifestImporter
