@@ -119,8 +119,8 @@ function fox(ctx, size, time, look, glow, pose = null) {
   ball(0, 75 + lift, 60, 93, 26, 36, bear ? 0xca334b : 0x14a599, 0.02);
   ball(-60, 105 + lift, 85, 22, 51, 16, bear ? 0x9b1638 : 0x198d90, 0.45);
   ball(-37, 84 + lift, 98, 21, 21, 20, 0xfab344, 0, 90);
-  const tilt = 0.11 * sin(time * 1.8) + 0.15 * look;
-  const nod = lift + 10 * Math.exp(-((time - 5.33) ** 2) * 22);
+  const tilt = 0.11 * sin(time * 1.8) + 0.15 * look + (pose?.tilt || 0);
+  const nod = lift + (pose?.nod || 0) + 10 * Math.exp(-((time - 5.33) ** 2) * 22);
   function head(x, y, z, a, b, d, color, angle = 0, spec = 0) {
     ball(
       x * cos(tilt) - y * sin(tilt) + look * 12,
@@ -351,12 +351,62 @@ export function positions(scene, layout) {
   }));
 }
 export const builtIn = ['bg_night_camp', 'char_bhalu_bhai', 'char_lomdi'];
+export const cameras = ['Gentle drift', 'Locked', 'Push in', 'Pull back', 'Pan left', 'Pan right'];
+export const actions = ['Idle', 'Nod', 'Wave', 'Walk left', 'Walk right'];
+const fraction = (scene, frame) => clamp((frame - scene.start) / max(1, scene.durationFrames - 1));
+export function framing(scene, frame, layout) {
+  const mode = layout[scene.i + '_camera'] || cameras[0];
+  const f = ease(fraction(scene, frame));
+  const pan = mode === 'Pan left' ? 1 : mode === 'Pan right' ? -1 : 0;
+  const zoom = pan ? 1.2 : mode === 'Push in' ? 1 + 0.25 * f : mode === 'Pull back' ? 1.25 - 0.25 * f : 1;
+  return {
+    zoom,
+    dx: 270 * (1 - zoom) + pan * (2 * f - 1) * 52,
+    dy: 480 * (1 - zoom),
+    background: mode === cameras[0] ? 1 + 0.06 * fraction(scene, frame) : 1,
+  };
+}
+export function stagePoint(point, camera) {
+  return { x: (point.x - camera.dx) / camera.zoom, y: (point.y - camera.dy) / camera.zoom };
+}
+export function poseAt(item, scene, frame) {
+  const time = (frame - scene.start) / 30;
+  const f = fraction(scene, frame);
+  const direction = item.action === 'Walk left' ? -1 : item.action === 'Walk right' ? 1 : 0;
+  const length = Math.min(140, (scene.durationFrames - 1) * 2, item.size * 0.48);
+  const phase = 2 * PI * (time * 1.55);
+  const walk = direction && f < 1 ? sin(PI * f) ** 0.5 : 0;
+  const beat = sin(PI * min(1, max(f, time / 1.75))) ** 2;
+  const wave = item.action === 'Wave' ? beat : 0;
+  return {
+    offset: direction * length * (ease(f) - 1),
+    walk,
+    phase,
+    stride: direction * walk * sin(phase),
+    reach: wave * (0.86 + 0.14 * sin(time * 17)),
+    tilt: wave * 0.14,
+    nod: item.action === 'Nod' ? beat * (5 - 14 * cos(time * 10)) : 0,
+  };
+}
+export function reuseLayout(layout, previous, scene) {
+  const next = { ...layout, [scene.i + '_camera']: layout[previous.i + '_camera'] || cameras[0] };
+  for (const item of positions(previous, layout)) {
+    if (!scene.characters.includes(item.id)) continue;
+    const { x, y, size, action } = item;
+    next[scene.i + '_' + item.id] = { x, y, size, action };
+  }
+  return next;
+}
 export function draftPainter(canvas, images, layout, create = () => document.createElement('canvas')) {
   let woods, sprite;
   const g = canvas.getContext('2d');
   return (scene, frame) => {
     const scale = canvas.width / 540;
     g.setTransform(scale, 0, 0, scale, 0, 0);
+    const camera = framing(scene, frame, layout);
+    g.save();
+    g.translate(camera.dx, camera.dy);
+    g.scale(camera.zoom, camera.zoom);
     let bg = images.get(scene.background);
     if (!bg && scene.background === 'bg_night_camp') {
       if (!woods) {
@@ -372,9 +422,7 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
     g.fillStyle = '#121d32';
     g.fillRect(0, 0, 540, 960);
     if (bg) {
-      const ratio =
-        Math.max(540 / bg.width, 960 / bg.height) *
-        (1 + (0.06 * (frame - scene.start)) / scene.durationFrames);
+      const ratio = Math.max(540 / bg.width, 960 / bg.height) * camera.background;
       g.drawImage(
         bg,
         270 - (bg.width * ratio) / 2,
@@ -383,17 +431,18 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
         bg.height * ratio,
       );
     }
-    for (const { id, x, y, size } of positions(scene, layout)) {
+    for (const item of positions(scene, layout)) {
+      const { id, x, y, size } = item;
       const img = images.get(id);
       if (!img && builtIn.includes(id)) {
         const bear = id === 'char_bhalu_bhai',
           z = size / 344,
           time = frame / 30;
-        const art = fox(g, z * scale, time + (bear ? 0.66 : 0), x < 270 ? 0.5 : -0.5, 0, {
-          bear,
-          walk: 0,
-          phase: 0,
-        });
+        const pose = poseAt(item, scene, frame);
+        const facing = pose.walk ? (item.action === 'Walk left' ? -0.7 : 0.7) : x < 270 ? 0.5 : -0.5;
+        const art = fox(g, z * scale * camera.zoom, time + (bear ? 0.66 : 0), facing, 0, { bear, ...pose });
+        g.save();
+        g.translate(pose.offset, 0);
         sprite ??= create();
         sprite.width = art.width;
         sprite.height = art.height;
@@ -403,6 +452,7 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
         g.ellipse(x, y + 230 * z, 108 * z, 16 * z, 0, 0, 2 * PI);
         g.fill();
         g.drawImage(sprite, x - 235 * z, y - 255 * z, 470 * z, 510 * z);
+        g.restore();
         continue;
       }
       if (!img) continue;
@@ -415,6 +465,7 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
         img.height * ratio,
       );
     }
+    g.restore();
     const shade = g.createLinearGradient(0, 648, 0, 951);
     shade.addColorStop(0, '#06091a00');
     shade.addColorStop(1, '#06091ae8');

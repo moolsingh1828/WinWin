@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
+  cameras,
+  actions,
+  framing,
+  stagePoint,
+  poseAt,
+  reuseLayout,
   taali,
   taaliScore,
   taaliPainter,
@@ -12,7 +18,7 @@ import {
 } from '../jugnu.js';
 
 export default function VideoStudio({ report, library, download }) {
-  const [mode, choose] = useState(0),
+  const [mode, choose] = useState(report.valid ? 2 : 0),
     sample = mode !== 2,
     duo = mode === 0,
     [sound, setSound] = useState(true),
@@ -21,9 +27,20 @@ export default function VideoStudio({ report, library, download }) {
     [playing, play] = useState(false);
   const [images, loaded] = useState(new Map()),
     [selected, select] = useState(0);
+  const storageKey = 'ww-layout-v2/' + (report.manifest?.title || '');
+  const [past, history] = useState([]);
   const [layout, place] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('ww-layout') || '{}') || {};
+      const saved = localStorage.getItem(storageKey);
+      const legacy = localStorage.getItem('ww-layout');
+      if (!saved && legacy && report.manifest) {
+        try {
+          localStorage.setItem(storageKey, legacy);
+          localStorage.removeItem('ww-layout');
+        } catch {}
+      }
+      const data = JSON.parse(saved || legacy || '{}');
+      return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
     } catch {
       return {};
     }
@@ -38,6 +55,8 @@ export default function VideoStudio({ report, library, download }) {
     scene = shots.find((s) => frame < s.end) || shots.at(-1);
   const cast = positions(scene, layout),
     actor = cast[selected] || cast[0];
+  const rigged = (id) => builtIn.includes(id) && !images.has(id);
+  const cameraKey = scene.i + '_camera';
   const required = [...new Set(shots.flatMap((s) => [s.background, ...s.characters]))];
   const missing = sample ? [] : required.filter((id) => !images.has(id) && !builtIn.includes(id));
   useEffect(() => {
@@ -122,31 +141,50 @@ export default function VideoStudio({ report, library, download }) {
     seek(n);
     select(0);
   }
-  function change(item, values) {
-    const next = {
-      ...layout,
-      [scene.i + '_' + item.id]: { x: item.x, y: item.y, size: item.size, ...values },
-    };
+  function save(next, remember = true) {
+    play(false);
+    if (remember) history((stack) => [...stack.slice(-29), layout]);
     place(next);
     try {
-      localStorage.setItem('ww-layout', JSON.stringify(next));
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      warn('');
     } catch {
       warn('Layout is available for this session only.');
     }
   }
+  function change(item, values, remember = true) {
+    save(
+      {
+        ...layout,
+        [scene.i + '_' + item.id]: { x: item.x, y: item.y, size: item.size, action: item.action, ...values },
+      },
+      remember,
+    );
+  }
+  function undo() {
+    if (!past.length) return;
+    save(past.at(-1), false);
+    history(past.slice(0, -1));
+  }
+  function clearScene() {
+    save(Object.fromEntries(Object.entries(layout).filter(([key]) => !key.startsWith(scene.i + '_'))));
+  }
   function point(e) {
     const rect = canvas.current.getBoundingClientRect();
-    return {
-      x: ((e.clientX - rect.left) * 540) / rect.width,
-      y: ((e.clientY - rect.top) * 960) / rect.height,
-    };
+    return stagePoint(
+      {
+        x: ((e.clientX - rect.left) * 540) / rect.width,
+        y: ((e.clientY - rect.top) * 960) / rect.height,
+      },
+      framing(scene, frame, layout),
+    );
   }
   function grab(e) {
     if (sample || playing || !cast.length) return;
     const p = point(e);
-    const item = cast.reduce((a, b) =>
-      Math.hypot(a.x - p.x, a.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? a : b,
-    );
+    const distance = (a) =>
+      Math.hypot(a.x + (rigged(a.id) ? poseAt(a, scene, frame).offset : 0) - p.x, a.y - p.y);
+    const item = cast.reduce((a, b) => (distance(a) < distance(b) ? a : b));
     select(cast.indexOf(item));
     drag.current = { item, dx: item.x - p.x, dy: item.y - p.y };
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -155,10 +193,15 @@ export default function VideoStudio({ report, library, download }) {
     if (!drag.current || sample || playing) return;
     const { item, dx, dy } = drag.current,
       p = point(e);
-    change(item, {
-      x: Math.round(Math.min(540, Math.max(0, p.x + dx))),
-      y: Math.round(Math.min(960, Math.max(0, p.y + dy))),
-    });
+    change(
+      item,
+      {
+        x: Math.round(Math.min(540, Math.max(0, p.x + dx))),
+        y: Math.round(Math.min(960, Math.max(0, p.y + dy))),
+      },
+      !drag.current.moved,
+    );
+    drag.current.moved = true;
   }
   return (
     <div className="grid items-start gap-5 md:grid-cols-[minmax(275px,390px)_1fr]">
@@ -181,7 +224,10 @@ export default function VideoStudio({ report, library, download }) {
           min="0"
           max={total - 1}
           value={frame}
-          onChange={(e) => jump(+e.target.value)}
+          onChange={(e) => {
+            play(false);
+            seek(+e.target.value);
+          }}
         />
         <div className="mt-2 flex items-center gap-2">
           <button className="primary" onClick={toggle}>
@@ -244,6 +290,63 @@ export default function VideoStudio({ report, library, download }) {
               <small>{(s.durationFrames / 30).toFixed(1)} s</small>
             </button>
           ))}
+          {!sample && (
+            <div className="mt-5 border-t border-zinc-700 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3>Scene {scene.i + 1} · Camera and movement</h3>
+                <button className="plain" disabled={!past.length} onClick={undo}>
+                  Undo edit
+                </button>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label>
+                  Camera
+                  <select
+                    value={layout[cameraKey] || cameras[0]}
+                    onChange={(e) => save({ ...layout, [cameraKey]: e.target.value })}
+                  >
+                    {cameras.map((mode) => (
+                      <option key={mode}>{mode}</option>
+                    ))}
+                  </select>
+                </label>
+                {actor && (
+                  <label>
+                    Character motion
+                    <select
+                      disabled={!rigged(actor.id)}
+                      value={rigged(actor.id) ? actor.action || actions[0] : actions[0]}
+                      onChange={(e) => change(actor, { action: e.target.value })}
+                    >
+                      {actions.map((action) => (
+                        <option key={action}>{action}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              {actor && !rigged(actor.id) && (
+                <p className="hint">
+                  Character motion requires the built-in fox or bear. The camera works with uploaded
+                  references.
+                </p>
+              )}
+              {actor && rigged(actor.id) && actor.action?.startsWith('Walk') && (
+                <p className="hint">Drag to set the destination. The character walks there over the scene.</p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-3">
+                <button
+                  disabled={!scene.i}
+                  onClick={() => save(reuseLayout(layout, shots[scene.i - 1], scene))}
+                >
+                  Copy previous layout
+                </button>
+                <button className="plain" onClick={clearScene}>
+                  Reset scene layout
+                </button>
+              </div>
+            </div>
+          )}
           {!sample && actor && (
             <div className="mt-4">
               <label>
@@ -264,7 +367,10 @@ export default function VideoStudio({ report, library, download }) {
                   onChange={(e) => change(actor, { size: +e.target.value })}
                 />
               </label>
-              <p className="hint">Positions are reused by scene number and character ID on this device.</p>
+              <p className="hint">
+                Saved locally by script title, scene number and character ID. Copying uses the previous camera
+                and matching characters.
+              </p>
             </div>
           )}
           {!!missing.length && (

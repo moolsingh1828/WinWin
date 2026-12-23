@@ -94,3 +94,41 @@ test('Drafts render the built-in fox and bear without external files', async (t)
   assert.notDeepEqual(get(75), left);
   assert.notDeepEqual(get(165), right);
 });
+
+import { cameras, framing, stagePoint, poseAt, reuseLayout } from '../src/jugnu.js';
+test('Camera presets preserve full coverage and reversible drag coordinates', () => {
+  const scene = timeline(taali)[1];
+  for (const mode of cameras)
+    for (const frame of [scene.start, scene.start + 31, scene.end - 1]) {
+      const camera = framing(scene, frame, { '1_camera': mode });
+      const { zoom, dx, dy } = camera;
+      assert.ok(dx <= 0 && dx + 540 * zoom >= 540 && dy <= 0 && dy + 960 * zoom >= 960);
+      const point = stagePoint({ x: 188 * zoom + dx, y: 624 * zoom + dy }, camera);
+      assert.ok(Math.abs(point.x - 188) < 1e-6 && Math.abs(point.y - 624) < 1e-6);
+    }
+});
+test('Walk presets end on the placed character anchor even in a one-frame shot', () => {
+  const scene = timeline(taali)[2];
+  for (const action of ['Walk left', 'Walk right']) {
+    const item = { size: 270, action };
+    assert.ok(poseAt(item, scene, scene.start).offset * (action === 'Walk left' ? 1 : -1) > 0);
+    assert.ok(poseAt(item, scene, scene.end - 1).offset === 0);
+    assert.ok(poseAt(item, { ...scene, durationFrames: 1 }, scene.start).offset === 0);
+  }
+  assert.ok(poseAt({ size: 220, action: 'Wave' }, scene, scene.start + 22).reach > 0.5);
+});
+test('Copy previous layout changes only shared actors and camera', () => {
+  const [previous, scene] = timeline(taali);
+  const layout = {
+    '0_camera': 'Pan right',
+    '0_char_lomdi': { action: 'Nod', x: 52 },
+    '1_char_other': { x: 150 },
+  };
+  const copy = reuseLayout(layout, previous, { ...scene, characters: ['char_lomdi', 'char_other'] });
+  assert.equal(copy['1_camera'], 'Pan right');
+  assert.equal(copy['1_char_lomdi'].action, 'Nod');
+  assert.equal(copy['1_char_lomdi'].x, 52);
+  assert.equal(copy['1_char_other'].x, 150);
+  assert.equal(copy['1_char_bhalu_bhai'], undefined);
+  assert.equal(layout['1_camera'], undefined);
+});
