@@ -13,9 +13,11 @@
     "render": "node scripts/render.js",
     "plan": "node scripts/render.js --plan",
     "delta": "node scripts/render.js --delta",
+    "voices:hi": "python -m piper_tts.download_voices hi_IN-rohan-medium hi_IN-priyamvada-medium --data-dir voices",
+    "speak": "node scripts/speak.js",
     "audio": "node scripts/mix.js",
     "finish": "node scripts/finish.js",
-    "test": "node --test --test-skip-pattern=\"Optional local worker\" tests/cache.test.js tests/keyframes.test.js tests/library.test.js tests/production.test.js tests/video.test.js tests/voices.test.js tests/reuse.test.js tests/rig.test.js tests/dialogue.test.js",
+    "test": "node --test --test-skip-pattern=\"Optional local worker\" tests/cache.test.js tests/keyframes.test.js tests/library.test.js tests/production.test.js tests/video.test.js tests/voices.test.js tests/reuse.test.js tests/rig.test.js tests/dialogue.test.js tests/speak.test.js",
     "prepare-assets": "node scripts/render.js --prepare-assets",
     "benchmark": "node scripts/benchmark.js"
   },

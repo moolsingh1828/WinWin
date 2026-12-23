@@ -231,7 +231,11 @@ function fox(ctx, size, time, look, glow, pose = null) {
     head(side * 89, 35, 91, 19, 8, 4, 0xf59467, -side * 0.2);
   }
   if (bear) head(look * 16, 47, 80, 64, 39, 17, cream);
-  if (angry || worried) {
+  if (pose?.aperture !== undefined) {
+    const gap = pose.aperture * 4;
+    head(look * 16, 64, 105, happy ? 28 : surprised ? 13 : 19, 3 + gap, 8, brown);
+    if (gap >= 8) head(look * 16, 65 + gap / 2, 113, 10, gap / 3, 3, 0xff8084);
+  } else if (angry || worried) {
     for (let i = -20; i <= 20; i += 2) head(look * 16 + i, 64 + (i * i) / 45, 107, 4, 4, 4, brown);
   } else if (happy || surprised) {
     head(look * 16, 59, 101, happy ? 31 : 14, 18, 9, brown);
@@ -482,6 +486,10 @@ export function actorSpec(item, scene, frame, scale, zoom) {
   const { offset, ...rig } = pose;
   const tick = Math.round(52 * Math.min(1, Math.max(fraction(scene, frame), (frame - scene.start) / 52)));
   rig.motion = gestures.includes(item.action) && tick > 0 && tick < 52 ? [item.action, tick] : ['Idle', 0];
+  if (typeof item.mouth === 'string' && item.id === scene.speaker) {
+    const level = item.mouth[frame - scene.start];
+    rig.aperture = level && /^[0-4]$/.test(level) ? Number(level) : 0;
+  }
   rig.expression = expressions.includes(item.expression) ? item.expression : 'Neutral';
   const key = JSON.stringify([bear, size, time, facing, rig]);
   return { key, size, time, facing, offset, rig: { bear, ...rig } };

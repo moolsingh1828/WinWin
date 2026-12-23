@@ -30,3 +30,10 @@ export function recordingName(name) {
     throw Error('Use a WAV, MP3, M4A or OGG name with English letters, numbers, underscores or hyphens.');
   return 'audio/' + name;
 }
+
+// Worker defaults for the two built-in stand-ins. A character-specific file takes priority.
+export function piperModel(id) {
+  if (id === 'char_lomdi') return 'hi_IN-priyamvada-medium';
+  if (id === 'char_bhalu_bhai') return 'hi_IN-rohan-medium';
+  return id;
+}

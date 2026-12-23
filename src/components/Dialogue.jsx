@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { piperModel } from '../voices.js';
 import { blank } from '../library.js';
 import { planDialogue, renderBundle } from '../dialogue.js';
 import { layoutKey, commitBoard, readBoard } from '../production.js';
@@ -7,6 +8,12 @@ const example = `Atharv: Namaste Aarya! Meri chocolate kahan hai?
 Aarya: अरे, मुझे क्या पता?
 Atharv: Toh tumhare muh par chocolate kaise lagi?
 Aarya: Woh... scientific experiment tha!`;
+const exampleReadings = [
+  'नमस्ते आर्या! मेरी चॉकलेट कहाँ है?',
+  'अरे, मुझे क्या पता?',
+  'तो तुम्हारे मुँह पर चॉकलेट कैसे लगी?',
+  'वो... साइंटिफिक एक्सपेरिमेंट था!',
+];
 export default function Dialogue({
   registry,
   rows,
@@ -26,6 +33,14 @@ export default function Dialogue({
     fail('');
     setSource({ ...source, ...values });
   };
+  const readings = source.readings || {};
+  const lineKey = (s, i) => JSON.stringify([i, s.speaker, s.explain_line]);
+  function exportSpeech() {
+    const bundle = renderBundle(plan, rows);
+    const spoken = plan.manifest.scenes.map((s, i) => readings[lineKey(s, i)]?.trim() || null);
+    if (spoken.some(Boolean)) bundle.spoken = spoken;
+    download('render.json', bundle);
+  }
   function open() {
     try {
       const { manifest, layout } = plan;
@@ -55,8 +70,12 @@ export default function Dialogue({
           <h2>Paste dialogue</h2>
           <button
             onClick={() => {
-              if (!source.text || confirm('Replace the dialogue and cast choices with the example?'))
-                patch({ text: example, choices: {} });
+              if (!source.text || confirm('Replace the dialogue and cast choices with the example?')) {
+                const draft = { ...source, background, text: example, choices: {} };
+                const scenes = planDialogue(draft, registry, rows).manifest?.scenes || [];
+                const readings = Object.fromEntries(scenes.map((s, i) => [lineKey(s, i), exampleReadings[i]]));
+                patch({ ...draft, readings });
+              }
             }}
           >
             Try example
@@ -130,6 +149,17 @@ export default function Dialogue({
                       {i + 1} · {plan.cast.find((c) => c.id === s.speaker).name}
                     </strong>
                     <p>{s.explain_line}</p>
+                    <details>
+                      <summary>Adjust pronunciation</summary>
+                      <label>
+                        Spoken text for shot {i + 1}
+                        <input
+                          placeholder="Optional Hindi spelling · captions stay unchanged"
+                          value={readings[lineKey(s, i)] || ''}
+                          onChange={(e) => patch({ readings: { ...readings, [lineKey(s, i)]: e.target.value } })}
+                        />
+                      </label>
+                    </details>
                     <p className="hint">
                       {pose ? pose.action + ' · ' + pose.expression : 'Still image'} ·{' '}
                       {plan.layout[i + '_camera']} · {(s.durationFrames / 30).toFixed(1)}s · {s.vo_file}
@@ -149,15 +179,32 @@ export default function Dialogue({
               </button>
               <button
                 disabled={!!plan.missing.length}
-                onClick={() => download('render.json', renderBundle(plan, rows))}
+                onClick={exportSpeech}
               >
                 Save render.json
               </button>
             </div>
-            <p className="hint">
-              Timing is estimated. This prepares visual shots and recording filenames. Speech and video are
-              not generated here.
-            </p>
+            <details>
+              <summary>Generate voices on your PC</summary>
+              <p className="hint">
+                Install FFmpeg and ffprobe on your PATH. For the default Hindi voices, run these commands
+                once in the project folder with Python installed.
+              </p>
+              <pre className="whitespace-pre-wrap break-all text-xs">{'python -m pip install piper-tts\nnpm run voices:hi'}</pre>
+              <p className="hint">Each voice needs an .onnx model and matching .onnx.json configuration.
+                Custom characters need their own files. Use Hindi spelling for more predictable pronunciation.</p>
+              {plan.cast.map(c => <p key={c.id} className="hint break-all">
+                {c.name} · voices/{piperModel(c.id)}.onnx
+              </p>)}
+              <p className="hint">
+                Save render.json here to include pronunciation edits. Video studio uses the original dialogue.
+                Move the file to the project folder and run the command below.
+              </p>
+              <code>npm run speak -- render.json</code>
+              <p className="hint">
+                The worker saves a timed shot plan and mixed WAV in out/. Review the audio before rendering.
+              </p>
+            </details>
           </>
         )}
         {failure && <p role="alert">{failure}</p>}
