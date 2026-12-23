@@ -15,7 +15,7 @@
     "delta": "node scripts/render.js --delta",
     "audio": "node scripts/mix.js",
     "finish": "node scripts/finish.js",
-    "test": "node --test --test-skip-pattern=\"Optional local worker\" tests/cache.test.js tests/keyframes.test.js tests/library.test.js tests/production.test.js tests/video.test.js tests/voices.test.js tests/reuse.test.js tests/rig.test.js",
+    "test": "node --test --test-skip-pattern=\"Optional local worker\" tests/cache.test.js tests/keyframes.test.js tests/library.test.js tests/production.test.js tests/video.test.js tests/voices.test.js tests/reuse.test.js tests/rig.test.js tests/dialogue.test.js",
     "prepare-assets": "node scripts/render.js --prepare-assets",
     "benchmark": "node scripts/benchmark.js"
   },
