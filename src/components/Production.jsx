@@ -205,6 +205,24 @@ export default function Production({ registry, library, report, update, storageK
                   style={{ width: (100 * summary.ready) / summary.stats.length + '%' }}
                 />
               </div>
+              <div className="mb-3 rounded-lg bg-[#101719] p-3">
+                <p className="eyebrow">Reference reuse</p>
+                <div className="mt-2 flex flex-wrap gap-4 text-sm">
+                  <span>
+                    <b className="text-lime-200">{summary.reuse.unique}</b> distinct references
+                  </span>
+                  <span>
+                    <b className="text-lime-200">{summary.reuse.repeated}</b> repeat uses
+                  </span>
+                  <span>
+                    <b>{(summary.reuse.uploadedBytes / 1048576).toFixed(2)} MiB</b> of image data
+                  </span>
+                </div>
+                <p className="hint">
+                  Counts available character looks and backgrounds. Each uploaded reference is included once
+                  in render.json. Run npm run plan to check the worker’s cache.
+                </p>
+              </div>
               <div className="max-h-96 overflow-auto">
                 {summary.stats.map((s, i) => (
                   <div key={i} className="border-b border-zinc-700 py-3 text-sm">

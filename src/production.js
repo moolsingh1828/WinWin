@@ -77,14 +77,24 @@ export function appendTemplate(manifest, layout, template, registry, keepLine) {
 }
 export function inspectStory(manifest, layout, rows) {
   const images = referenceImages(rows);
+  const distinct = new Set();
+  let references = 0,
+    uploadedBytes = 0;
   const stats = manifest.scenes.map((s, i) => {
     const refs = sceneReferences(s, i, layout);
+    for (const key of refs) {
+      if (!images.has(key) && !builtIn.includes(key)) continue;
+      references++;
+      if (!distinct.has(key) && images.has(key)) uploadedBytes += images.get(key).length;
+      distinct.add(key);
+    }
     const missing = refs.filter((key) => !images.has(key) && !builtIn.includes(key));
     const excluded = [...s.props, s.video_file, s.bgm, ...s.sfx_cues.map((c) => c.id)].filter(Boolean);
     return { missing, excluded, frames: s.durationFrames, vo: s.explain_line.trim() ? s.vo_file : null };
   });
   return {
     stats,
+    reuse: { unique: distinct.size, repeated: references - distinct.size, uploadedBytes },
     frames: stats.reduce((n, s) => n + s.frames, 0),
     ready: stats.filter((s) => !s.missing.length).length,
   };

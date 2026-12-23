@@ -1,3 +1,6 @@
+import { imagePool, assetCache } from '../src/reuse.js';
+import { artStore } from './art-store.js';
+import { actorSpecs, actorPixels } from '../src/jugnu.js';
 import { rendererVersion, planScenes, assemble } from './cache.js';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -12,7 +15,7 @@ import {
   timeline,
   draftPainter,
 } from '../src/jugnu.js';
-import { extendCatalog, profile, referenceImages, referenceKeys, sceneReferences } from '../src/library.js';
+import { extendCatalog, profile, referenceImages, sceneReferences } from '../src/library.js';
 import { resolveManifest } from '../src/resolver.js';
 async function render() {
   const args = process.argv.slice(2);
@@ -20,14 +23,32 @@ async function render() {
   const files = args.filter((a) => !a.startsWith('--'));
   const duo = flags.includes('--taali');
   const planOnly = flags.includes('--plan');
-  const delta = planOnly || flags.includes('--delta') || flags.includes('--refresh');
+  const prepare = flags.includes('--prepare-assets');
+  const delta = prepare || planOnly || flags.includes('--delta') || flags.includes('--refresh');
   if (
-    flags.some((f) => !['--taali', '--plan', '--delta', '--refresh'].includes(f)) ||
+    flags.some((f) => !['--taali', '--plan', '--delta', '--refresh', '--prepare-assets'].includes(f)) ||
     files.length > 1 ||
     (duo && (delta || files.length))
   )
     throw Error('Choose a render.json file or --taali.');
   const file = files[0] || (delta ? 'render.json' : null);
+  const store = file ? artStore({ refresh: flags.includes('--refresh') }) : null;
+  const cache = assetCache({ store });
+  function stats() {
+    console.log(
+      'Character artwork · built',
+      cache.stats.built,
+      '· memory hits',
+      cache.stats.memoryHits,
+      '· disk hits',
+      cache.stats.diskHits,
+      '· written',
+      store.stats.written,
+    );
+    if (store.stats.invalid) console.warn('Invalid entries regenerated:', store.stats.invalid);
+    if (store.stats.skipped)
+      console.warn('Character cache full or unavailable. Uncached poses:', store.stats.skipped);
+  }
   let story = duo ? taali : demo,
     layout = {},
     sources = new Map(),
@@ -53,7 +74,42 @@ async function render() {
         'Frames requiring rendering',
         plan.reduce((n, p) => n + (p.action === 'build' ? p.frames : 0), 0),
       );
-      if (planOnly) return;
+      if (planOnly) {
+        const shots = timeline(story);
+        let found = 0,
+          shared = 0,
+          checks = 0;
+        const unique = new Set();
+        outer: for (const entry of plan) {
+          if (entry.action !== 'build') continue;
+          const shot = shots[entry.i];
+          if (shot.durationFrames * shot.characters.length > 100000 - checks) {
+            checks = 100001;
+            break outer;
+          }
+          checks += shot.durationFrames * shot.characters.length;
+          for (const spec of actorSpecs(shot, layout, sources)) {
+            if (unique.has(spec.key)) {
+              shared++;
+              continue;
+            }
+            unique.add(spec.key);
+            if (store.has(spec.key)) found++;
+          }
+        }
+        if (checks > 100000) console.log('Character estimate skipped for large timeline.');
+        else
+          console.log(
+            'Character artwork · on disk',
+            found,
+            '· missing',
+            unique.size - found,
+            '· repeated',
+            shared,
+            '· checked for integrity during use',
+          );
+        return;
+      }
     }
   }
   const { createCanvas, loadImage } = await import('@napi-rs/canvas').catch(() => {
@@ -61,29 +117,41 @@ async function render() {
   });
   const canvas = createCanvas(1080, 1920);
   const shots = timeline(story);
+  if (prepare) {
+    const ctx = canvas.getContext('2d');
+    for (const entry of plan) {
+      if (entry.action !== 'build') continue;
+      for (const spec of actorSpecs(shots[entry.i], layout, sources)) actorPixels(ctx, spec, cache);
+    }
+    stats();
+    return;
+  }
+  const decoded = imagePool(async (key) => loadImage(Buffer.from(sources.get(key).split(',')[1], 'base64')));
   async function paintDraft(keys) {
     const images = new Map();
     for (const key of keys) {
       const src = sources.get(key);
       if (!src && builtIn.includes(key)) continue;
       if (!src) throw Error('Missing image for ' + key);
-      images.set(key, await loadImage(Buffer.from(src.split(',')[1], 'base64')));
+      images.set(key, await decoded.get(key));
     }
-    return draftPainter(canvas, images, layout, () => createCanvas(1, 1));
+    return draftPainter(canvas, images, layout, () => createCanvas(1, 1), cache);
   }
   if (delta) {
     await assemble(plan, async (i, destination) => {
       const paint = await paintDraft(sceneReferences(story.scenes[i], i, layout));
       await encode(canvas, [shots[i]], paint, destination, true, false, true);
     });
+    stats();
     return;
   }
   const paint = file
-    ? await paintDraft(referenceKeys(story.scenes, layout))
+    ? async (shot) => paintDraft(sceneReferences(shot, shot.i, layout))
     : (duo ? taaliPainter : painter)(canvas, () => createCanvas(1, 1));
   mkdirSync('out', { recursive: true });
   const name = 'out/' + (file ? 'draft' : duo ? 'Taali' : 'Jugnu');
   await encode(canvas, shots, paint, name + '.mp4', !!file, duo, false);
+  if (file) stats();
 }
 async function encode(canvas, shots, paint, destination, file, duo, segment) {
   const temp = destination + '.' + process.pid + '.mp4';
@@ -138,10 +206,11 @@ async function encode(canvas, shots, paint, destination, file, duo, segment) {
   try {
     await once(child, 'spawn');
     for (const shot of shots) {
+      const draw = file && !segment ? await paint(shot) : paint;
       console.log('Scene', shot.i + 1, '·', shot.durationFrames, 'frames');
       for (let i = shot.start; i < shot.end; i++) {
-        if (file) paint(shot, i);
-        else paint(i / 30);
+        if (file) draw(shot, i);
+        else draw(i / 30);
         const pixels = canvas.getContext('2d').getImageData(0, 0, 1080, 1920).data;
         await new Promise((resolve, reject) => child.stdin.write(pixels, (e) => (e ? reject(e) : resolve())));
       }

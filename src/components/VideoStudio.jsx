@@ -1,3 +1,4 @@
+import { imagePool, assetCache, previewModes, previewFrame } from '../reuse.js';
 import KeyframeEditor from './KeyframeEditor.jsx';
 import { putKey } from '../keyframes.js';
 import { sceneReferences, lookLabel, referenceKeys, referenceImages, renderRecords } from '../library.js';
@@ -21,6 +22,14 @@ import {
 } from '../jugnu.js';
 
 export default function VideoStudio({ report, library, download }) {
+  const cache = useMemo(() => assetCache({ limit: 24 * 1024 * 1024 }), []);
+  const [quality, qualityTo] = useState(() => {
+    try {
+      return previewModes.find((m) => m.name === localStorage.getItem('ww-preview-mode')) || previewModes[0];
+    } catch {
+      return previewModes[0];
+    }
+  });
   const [mode, choose] = useState(report.valid ? 2 : 0),
     sample = mode !== 2,
     duo = mode === 0,
@@ -63,43 +72,75 @@ export default function VideoStudio({ report, library, download }) {
   const rigged = (id) =>
     builtIn.includes(id) && !profiles.get(id)?.image && !layout[scene.i + '_' + id]?.look;
   const cameraKey = scene.i + '_camera';
-  const required = referenceKeys(shots, layout);
-  const requiredJSON = JSON.stringify(required);
-  const missing = sample ? [] : required.filter((id) => !images.has(id) && !builtIn.includes(id));
+  const sources = useMemo(() => referenceImages(library.rows), [library.rows]);
+  const decoded = useMemo(
+    () =>
+      imagePool(async (key) => {
+        const img = new Image();
+        img.src = sources.get(key);
+        await img.decode();
+        return img;
+      }),
+    [sources],
+  );
+  const [broken, markBroken] = useState(() => new Set());
+  const required = useMemo(() => referenceKeys(shots, layout), [shots, layout]);
+  const missing = useMemo(
+    () =>
+      sample
+        ? []
+        : required.filter((key) => broken.has(key) || (!sources.has(key) && !builtIn.includes(key))),
+    [sample, required, sources, broken],
+  );
+  const activeKeys = sceneReferences(scene, scene.i, layout).filter((k) => sources.has(k));
+  const following = shots[scene.i + 1];
+  const preload = following
+    ? sceneReferences(following, following.i, layout).filter((k) => sources.has(k))
+    : [];
+  const windowKey = JSON.stringify([[...new Set(activeKeys)], [...new Set(preload)]]);
   useEffect(() => {
     if (sample) return;
     let alive = true;
-    const sources = referenceImages(library.rows);
+    const [active, next] = JSON.parse(windowKey);
     const map = new Map();
-    async function decode() {
-      for (const key of JSON.parse(requiredJSON)) {
+    async function load() {
+      for (const key of active) {
         if (!alive) return;
-        if (!sources.has(key)) continue;
-        const img = new Image();
-        img.src = sources.get(key);
         try {
-          await img.decode();
-          map.set(key, img);
-        } catch {}
+          map.set(key, await decoded.get(key));
+        } catch {
+          if (alive) markBroken((old) => new Set([...old, key]));
+        }
       }
-      if (alive) loaded(map);
+      if (!alive) return;
+      loaded(map);
+      for (const key of next) {
+        if (!alive) return;
+        if (!map.has(key))
+          try {
+            await decoded.get(key);
+          } catch {
+            /* Retry when the scene opens. */
+          }
+      }
     }
-    decode();
+    load();
     return () => {
       alive = false;
     };
-  }, [sample, library.rows, requiredJSON]);
+  }, [sample, decoded, windowKey]);
+  const waiting = !sample && activeKeys.some((key) => !images.has(key) && !broken.has(key));
   useEffect(() => {
     draw.current = duo
       ? taaliPainter(canvas.current)
       : sample
         ? painter(canvas.current)
-        : draftPainter(canvas.current, images, layout);
-  }, [duo, sample, images, layout]);
+        : draftPainter(canvas.current, images, layout, undefined, cache);
+  }, [duo, sample, images, layout, quality, cache]);
   useEffect(() => {
     if (sample) draw.current(frame / 30);
-    else draw.current(scene, frame);
-  }, [frame, scene, images, layout, sample]);
+    else if (!waiting) draw.current(scene, frame);
+  }, [frame, scene, images, layout, sample, quality, waiting]);
   useEffect(
     () => () => {
       audio.current?.close();
@@ -133,7 +174,7 @@ export default function VideoStudio({ report, library, download }) {
       offset = frame >= total - 1 ? 0 : frame;
     source?.start(0, offset / 30);
     function tick(t) {
-      const current = offset + Math.floor(Math.max(0, t - start) * 0.03);
+      const current = previewFrame(offset, t - start, quality);
       seek(Math.min(total - 1, current));
       if (current >= total - 1) play(false);
       else handle = requestAnimationFrame(tick);
@@ -143,7 +184,7 @@ export default function VideoStudio({ report, library, download }) {
       cancelAnimationFrame(handle);
       source?.stop();
     };
-  }, [playing, total]);
+  }, [playing, total, quality]);
   function jump(n) {
     play(false);
     seek(n);
@@ -228,12 +269,17 @@ export default function VideoStudio({ report, library, download }) {
           style={{ maxWidth: 330, touchAction: sample ? 'auto' : 'none' }}
           aria-label="Portrait preview"
           ref={canvas}
-          width="540"
-          height="960"
+          width={quality.width}
+          height={quality.height}
           onPointerDown={grab}
           onPointerMove={move}
           onLostPointerCapture={() => (drag.current = null)}
         />
+        {waiting && (
+          <p className="hint" role="status">
+            Loading references…
+          </p>
+        )}
         <input
           type="range"
           aria-label="Timeline"
@@ -255,6 +301,29 @@ export default function VideoStudio({ report, library, download }) {
             {(frame / 30).toFixed(1)} / {(total / 30).toFixed(1)} s
           </code>
         </div>
+        <label className="mt-4 block">
+          Preview quality
+          <select
+            aria-label="Preview quality"
+            value={quality.name}
+            onChange={(e) => {
+              play(false);
+              qualityTo(previewModes.find((m) => m.name === e.target.value));
+              try {
+                localStorage.setItem('ww-preview-mode', e.target.value);
+              } catch {
+                warn('Preview quality is session only.');
+              }
+            }}
+          >
+            {previewModes.map((m) => (
+              <option key={m.name} value={m.name}>
+                {m.name} · {m.width} × {m.height} · {m.fps} fps
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="hint">Timeline and final output stay at 30 fps. Export uses 1080 × 1920.</p>
       </div>
       <div className="space-y-4">
         <section className="panel">
@@ -472,7 +541,7 @@ export default function VideoStudio({ report, library, download }) {
               </p>
               <button
                 className="my-3"
-                disabled={!!missing.length}
+                disabled={waiting || !!missing.length}
                 onClick={() =>
                   download('render.json', {
                     manifest: story,
@@ -487,9 +556,16 @@ export default function VideoStudio({ report, library, download }) {
           )}
           {!sample && (
             <div className="my-3 rounded-lg border border-zinc-700 p-3">
-              <h3>Reuse unchanged scenes</h3>
+              <h3>Reuse unchanged scenes and poses</h3>
+              <p className="hint">Measure fresh and cached poses on this PC without making a video.</p>
+              <code className="block text-sm text-lime-200">npm run benchmark</code>
               <p className="hint">Check for cached shots and missing audio without creating a video.</p>
               <code className="block text-sm text-lime-200">npm run plan</code>
+              <p className="hint">
+                Optional · prepare missing fox and bear poses once, without encoding video. The worker also
+                saves poses as needed during renders. The 512 MiB limit applies to out/character-cache only.
+              </p>
+              <code className="block text-sm text-lime-200">npm run prepare-assets</code>
               <p className="hint">
                 Build only changed shots and assemble a new silent MP4. Private scene files stay in
                 out/scene-cache. Use npm run delta -- --refresh after changing system fonts.

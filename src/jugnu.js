@@ -414,7 +414,38 @@ export function reuseLayout(layout, previous, scene) {
   }
   return next;
 }
-export function draftPainter(canvas, images, layout, create = () => document.createElement('canvas')) {
+// Only the rig inputs affect these pixels. Captions, camera translation, and backgrounds are composited later.
+export function actorSpec(item, scene, frame, scale, zoom) {
+  const bear = item.id === 'char_bhalu_bhai';
+  const pose = poseAt(item, scene, frame);
+  const facing = pose.walk ? (item.action === 'Walk left' ? -0.7 : 0.7) : item.x < 270 ? 0.5 : -0.5;
+  const size = (item.size / 344) * scale * zoom;
+  if (!Number.isFinite(size) || size <= 0 || size > 5.1) throw Error('Character size out of range.');
+  const time = (frame - scene.start) / 30 + (bear ? 0.66 : 0);
+  const { offset, ...rig } = pose;
+  const key = JSON.stringify([bear, size, time, facing, rig]);
+  return { key, size, time, facing, offset, rig: { bear, ...rig } };
+}
+export function actorPixels(ctx, spec, cache) {
+  const build = () => fox(ctx, spec.size, spec.time, spec.facing, 0, spec.rig);
+  return cache ? cache.get(spec.key, ctx, build) : build();
+}
+export function* actorSpecs(scene, layout, sources, scale = 2) {
+  if (
+    !scene.characters.some(
+      (id) => builtIn.includes(id) && !sources.has(id) && !layout[scene.i + '_' + id]?.look,
+    )
+  )
+    return;
+  for (let frame = scene.start; frame < scene.end; frame++) {
+    const { zoom } = framing(scene, frame, layout);
+    for (const item of positions(scene, layout, frame)) {
+      if (!item.look && builtIn.includes(item.id) && !sources.has(item.id))
+        yield actorSpec(item, scene, frame, scale, zoom);
+    }
+  }
+}
+export function draftPainter(canvas, images, layout, create = () => document.createElement('canvas'), cache) {
   let woods, sprite;
   const g = canvas.getContext('2d');
   return (scene, frame) => {
@@ -426,6 +457,7 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
     g.scale(camera.zoom, camera.zoom);
     let bg = images.get(scene.background);
     if (!bg && scene.background === 'bg_night_camp') {
+      if (cache?.woods?.width === canvas.width && cache.woods.height === canvas.height) woods = cache.woods;
       if (!woods) {
         woods = create();
         woods.width = canvas.width;
@@ -433,6 +465,7 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
         const layer = woods.getContext('2d');
         layer.scale(scale, scale);
         forest(layer);
+        if (cache) cache.woods = woods;
       }
       bg = woods;
     }
@@ -452,14 +485,11 @@ export function draftPainter(canvas, images, layout, create = () => document.cre
       const { id, x, y, size } = item;
       const img = images.get(referenceKey(id, item.look));
       if (!img && !item.look && builtIn.includes(id)) {
-        const bear = id === 'char_bhalu_bhai',
-          z = size / 344,
-          time = (frame - scene.start) / 30;
-        const pose = poseAt(item, scene, frame);
-        const facing = pose.walk ? (item.action === 'Walk left' ? -0.7 : 0.7) : x < 270 ? 0.5 : -0.5;
-        const art = fox(g, z * scale * camera.zoom, time + (bear ? 0.66 : 0), facing, 0, { bear, ...pose });
+        const z = size / 344;
+        const spec = actorSpec(item, scene, frame, scale, camera.zoom);
+        const art = actorPixels(g, spec, cache);
         g.save();
-        g.translate(pose.offset, 0);
+        g.translate(spec.offset, 0);
         sprite ??= create();
         sprite.width = art.width;
         sprite.height = art.height;
