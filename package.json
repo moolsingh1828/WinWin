@@ -1,0 +1,20 @@
+{
+  "name": "registry-first-delta-video-compiler",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev": "npm run build && vite preview --host 127.0.0.1",
+    "build": "node scripts/build_episode.js --build-ui",
+    "episode": "node scripts/build_episode.js"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17",
+    "vite": "^7.3.0"
+  }
+}

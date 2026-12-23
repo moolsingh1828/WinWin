@@ -1,0 +1,15 @@
+{
+  "characters": [
+    "char_sheru_bhai", "char_tiger_bhai", "char_gorilla_guard",
+    "char_sheru_wife", "char_chhota_sheru", "char_bhalu_bhai",
+    "char_gajraj", "char_chita", "char_bhediya", "char_lomdi"
+  ],
+  "backgrounds": [
+    "bg_jungle_clearing", "bg_rock_cliff", "bg_river_bank",
+    "bg_night_camp", "bg_temple_ruins", "bg_city_alley"
+  ],
+  "essentials": [
+    "prop_crown", "prop_smoke_bomb", "prop_crate", "sfx_whoosh",
+    "sfx_impact", "sfx_roar", "bgm_tension_loop"
+  ]
+}
