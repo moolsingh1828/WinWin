@@ -208,6 +208,7 @@ function App() {
           />
         ) : tab === 1 ? (
           <AudioPlanner
+            rows={library.rows}
             {...{ registry, report, download, revise }}
             decisions={draft.decisions}
             text={draft.text}

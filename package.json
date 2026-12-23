@@ -12,7 +12,8 @@
     "episode": "node scripts/build_episode.js",
     "render": "node scripts/render.js",
     "plan": "node scripts/render.js --plan",
-    "delta": "node scripts/render.js --delta"
+    "delta": "node scripts/render.js --delta",
+    "audio": "node scripts/mix.js"
   },
   "dependencies": {
     "react": "^19.2.0",

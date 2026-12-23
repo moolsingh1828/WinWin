@@ -85,8 +85,10 @@ export function editScene(text, index, id, remove = false) {
   if (kind(id) === 'characters') {
     if (scene.characters === undefined) scene.characters = [];
     if (!Array.isArray(scene.characters)) throw Error('Fix this scene’s characters array in Manifest first.');
-    if (remove) scene.characters = scene.characters.filter((v) => v !== id);
-    else if (!scene.characters.includes(id)) scene.characters.push(id);
+    if (remove) {
+      scene.characters = scene.characters.filter((v) => v !== id);
+      if (scene.speaker === id) scene.speaker = null;
+    } else if (!scene.characters.includes(id)) scene.characters.push(id);
   } else scene.background = id;
   return JSON.stringify(doc, null, 2);
 }

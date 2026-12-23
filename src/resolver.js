@@ -17,6 +17,7 @@ export function catalogPrompt(registry) {
     'Catalog IDs: ' + JSON.stringify(ids),
     'Shape: {"title":"...","asset_requests":[],"scenes":[{"background":"bg_ID","characters":["char_ID"],"props":[],"explain_line":"...","vo_file":"audio/vo_01.wav","sfx_cues":[{"id":"sfx_ID","atFrame":0}],"bgm":null,"bgm_duck_db":-12,"durationFrames":90}]}',
     'Replace placeholders. Use only listed IDs. Use [] for silence, bgm_ID or null for music. 30 fps, integer cue frames within scene, sequential VO paths.',
+    'Optional speaker must be a character ID in that scene or null for narration. Use one spoken line per scene.',
     'Only if essential, request up to 2 new IDs in asset_requests as {"id":"prop_new_name","description":"short brief"}. Use char_, bg_, prop_, sfx_ or bgm_ prefixes. Never approve requests yourself.',
     'Episode brief: '
   ].join('\n');
@@ -107,9 +108,11 @@ export function resolveManifest(input, registry, decisions = {}, options = {}) {
     const scenes = data.scenes.map((s,i) => {
       const path = 'scenes['+i+']';
       if (!object(s)) {error('schema',path,'Expected a scene object.'); return null;}
-      keys(s,['characters','background','props','explain_line','vo_file','sfx_cues','bgm','bgm_duck_db','durationFrames','video_file'],path);
+      keys(s,['characters','background','props','explain_line','vo_file','sfx_cues','bgm','bgm_duck_db','durationFrames','video_file','speaker'],path);
       reference(s.background,'bg',path+'.background');
       const characters = list(s.characters,path+'.characters');
+      if(s.speaker!=null && (typeof s.speaker!=='string'||!characters.includes(s.speaker)))
+        error('speaker',path+'.speaker','Choose a speaker from this scene’s characters or use null for narration.');
       const props = list(s.props,path+'.props');
       characters.forEach((id,n)=>reference(id,'char',path+'.characters['+n+']'));
       props.forEach((id,n)=>reference(id,'prop',path+'.props['+n+']'));
