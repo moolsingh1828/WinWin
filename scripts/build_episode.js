@@ -89,7 +89,8 @@ function videoCommand(file,output){
 function episode(){
   const args=process.argv.slice(2);
   const manifestPath=args.find(a=>!a.startsWith('--'))||'manifest.json';
-  const registry=readJSON(new URL('../public/registry.json',import.meta.url));
+  const custom=args.find(arg=>arg.startsWith('--registry='));
+  const registry=readJSON(custom?custom.slice('--registry='.length):new URL('../public/registry.json',import.meta.url));
   const result=resolveManifest(readJSON(manifestPath),registry,{}, {fromExport:true});
   if(!result.valid){
     console.error(JSON.stringify({errors:result.errors},null,2));
