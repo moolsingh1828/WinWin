@@ -27,10 +27,21 @@ class Studio(unittest.TestCase):
                                headers={'Content-Type':'application/json', 'Host':app.HOST, 'Origin':origin}))
 
     def test_limits(self):
-        for issue in [dict(yaw=45),dict(coat='red'),dict(cut='bad'),dict(quality='Ultra')]:
+        for issue in [dict(yaw=181),dict(yaw=-181),dict(yaw=True),dict(coat='red'),dict(cut='bad'),dict(quality='Ultra')]:
             with self.assertRaises(ValueError):
                 app.check({**BASE, **issue})
         self.assertEqual(app.check(dict(BASE, samples=999))['samples'],10)
+
+    def test_face_and_turntable(self):
+        self.assertEqual(app.check(BASE)['eyes'],'Standard')
+        for angle in [-180,-90,0,45,90,180]:
+            for mood in ('Angry','Sad','Confused','Laugh'):
+                data=app.check(dict(BASE, yaw=angle, mood=mood, eyes='Large',
+                                    jaw='Tapered', nose='Small', brows='Bold', freckles='Off'))
+                self.assertEqual((data['yaw'],data['mood']),(angle,mood))
+        for key in ('eyes','jaw','nose','brows','freckles','mood'):
+            with self.assertRaises(ValueError):
+                app.check({**BASE, key:'unknown'})
 
     def test_character_options(self):
         legacy = app.check(BASE)
@@ -57,13 +68,13 @@ class Studio(unittest.TestCase):
 
     def test_still(self):
         with patch.object(app,'blender',return_value='blender'), patch.object(app,'render',return_value=b'PNG'):
-            with self.request(framing='Full body',age='Elder',outfit='Turtleneck') as response:
+            with self.request(framing='Full body',age='Elder',outfit='Turtleneck', yaw=90, mood='Laugh') as response:
                 self.assertEqual(response.headers['Content-Type'],'image/png')
                 self.assertEqual(response.read(),b'PNG')
 
     @unittest.skipUnless(__import__('os').getenv('REELDESK_INTEGRATION')=='1', 'optional real CPU render')
     def test_blender(self):
-        with self.request(framing='Full body',age='Elder',outfit='Turtleneck') as response:
+        with self.request(framing='Full body',age='Elder',outfit='Turtleneck', yaw=90, mood='Laugh') as response:
             png=response.read()
             self.assertTrue(png.startswith(b'\x89PNG'))
             self.assertEqual(int.from_bytes(png[16:20],'big'),320)
@@ -71,7 +82,7 @@ class Studio(unittest.TestCase):
 
     @unittest.skipUnless(__import__('os').getenv('REELDESK_INTEGRATION')=='1', 'optional Blender export')
     def test_export(self):
-        with self.request(path='/model',framing='Full body',age='Child',build='Broad') as response:
+        with self.request(path='/model',framing='Full body',age='Child',build='Broad', eyes='Compact', mood='Angry', yaw=180) as response:
             data=response.read()
             self.assertGreater(len(data),10000)
             self.assertTrue(data.startswith((b'BLENDER',b'\x28\xb5\x2f\xfd',b'\x1f\x8b')))

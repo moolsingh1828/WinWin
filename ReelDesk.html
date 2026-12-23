@@ -12,8 +12,11 @@
 @media(max-width:960px){.studio3{grid-template-columns:1fr 1fr}.stage3{position:static}.studio3 article:last-child{grid-column:1/-1}}
 @media(max-width:660px){.studio3{grid-template-columns:1fr}.stage3{grid-row:1}}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.pair label{margin:5px 0}.pair select{padding:9px 4px}.swatches{grid-template-columns:repeat(3,1fr)}.swatches label{margin:4px 0}.studio3 button{margin-bottom:6px}
+.angles{display:flex;gap:4px;flex-wrap:wrap}.angles button,.take button{font-size:12px;padding:6px 8px}
+.saved{border-top:1px solid #3c3d48;margin-top:12px}.stills{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:10px;max-height:420px;overflow:auto}
+.take{background:#20212b;padding:8px;border-radius:10px;display:flex;flex-direction:column;gap:4px}.take b{font-size:13px}.take img{margin:0;border-radius:6px;aspect-ratio:4/5;object-fit:contain}.take button{margin-bottom:0}
 </style>
-<header><strong><b>◩</b> ReelDesk <small style="color:#ffbc95">0.6</small></strong><span class=push id=saveState>Opening…</span><button onclick="download('ReelDesk-backup.json',db)">Back up</button><button onclick="el('restore').click()">Restore</button><input hidden type=file id=restore accept=".json"></header>
+<header><strong><b>◩</b> ReelDesk <small style="color:#ffbc95">0.7</small></strong><span class=push id=saveState>Opening…</span><button onclick="download('ReelDesk-backup.json',db)">Back up</button><button onclick="el('restore').click()">Restore</button><input hidden type=file id=restore accept=".json"></header>
 <main><nav id=nav></nav><div id=view></div></main><dialog id=modal></dialog>
 <script>
 const el=id=>document.getElementById(id), esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;'),colors=['#ffc88b','#93d6c4','#c6b4ff','#ffaba0','#acd6fa']
@@ -25,12 +28,12 @@ function save(){
 function fail(){el('saveState').textContent='Storage unavailable · Back up now'}
 function download(name,obj){let a=document.createElement('a');a.href=URL.createObjectURL(obj instanceof Blob?obj:new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function fileData(f){return new Promise((ok,no)=>{let r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})}
-el('restore').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f||run)return;try{let d=JSON.parse(await f.text(),(k,v)=>{if(k==='art'&&(!v||typeof v!=='object'||!Object.values(v).every(url=>typeof url==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(url))))throw Error();return v});if(d.version!==1||!d.scripts.length||!['cast','sets','scripts'].every(k=>Array.isArray(d[k])&&d[k].every(a=>typeof a.name==='string'&&typeof a.id==='string'&&(!a.img||/^data:image\/(png|jpeg|webp);base64,/.test(a.img))))||!d.scripts.every(a=>typeof a.text==='string'&&a.clips&&Object.values(a.clips).every(c=>/^data:audio\//.test(c))))throw Error();if(confirm('Replace this browser’s workspace with this backup?')){for(let s of d.scripts){if(s.snapshot){if(!['cast','sets'].every(k=>Array.isArray(s.snapshot[k])&&s.snapshot[k].every(a=>typeof a.name==='string'&&typeof a.voice!=='object'&&(!a.img||/^data:image\/(png|jpeg|webp);base64,/.test(a.img)))))throw Error()}}
+el('restore').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f||run)return;try{let d=JSON.parse(await f.text(),(k,v)=>{if(k==='gallery'&&(!Array.isArray(v)||!v.every(row=>validImage(row?.png))))throw Error();if(k==='art'&&(!v||typeof v!=='object'||!Object.values(v).every(url=>typeof url==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(url))))throw Error();return v});if(d.version!==1||!d.scripts.length||!['cast','sets','scripts'].every(k=>Array.isArray(d[k])&&d[k].every(a=>typeof a.name==='string'&&typeof a.id==='string'&&(!a.img||/^data:image\/(png|jpeg|webp);base64,/.test(a.img))))||!d.scripts.every(a=>typeof a.text==='string'&&a.clips&&Object.values(a.clips).every(c=>/^data:audio\//.test(c))))throw Error();if(confirm('Replace this browser’s workspace with this backup?')){for(let s of d.scripts){if(s.snapshot){if(!['cast','sets'].every(k=>Array.isArray(s.snapshot[k])&&s.snapshot[k].every(a=>typeof a.name==='string'&&typeof a.voice!=='object'&&(!a.img||/^data:image\/(png|jpeg|webp);base64,/.test(a.img)))))throw Error()}}
  db=d;for(let s of d.scripts)if(s.status==='Completed'&&!s.snapshot&&!freeze(s))s.status='Draft';current=0;save();show(0)}}catch{alert('Invalid ReelDesk backup')}}
 function freeze(s){
  let {lines,errors}=parse(s)
  if(errors.length)return false
- s.look=animeFor(s)?"anime":"classic";s.snapshot=structuredClone({cast:[...new Set(lines.map(x=>x.actor).filter(Boolean))],sets:[...new Set(lines.map(x=>x.bg).filter(Boolean))]})
+ s.look=animeFor(s)?"anime":"classic";s.snapshot=structuredClone({cast:[...new Set(lines.map(x=>x.actor).filter(Boolean))].map(({gallery,portrait,figure,...profile})=>profile),sets:[...new Set(lines.map(x=>x.bg).filter(Boolean))]})
  return true
 }
 function statusChange(value){
@@ -70,7 +73,7 @@ function emptyLibrary(k){
  let cast=k==='cast'
  return `<article class="panel welcome"><div><small>GET STARTED &nbsp; / &nbsp; ${cast?'01':'02'}</small><h1>${cast?'Who’s in your story?':'Where does it take place?'}</h1><p>${cast?'Start with a name. Add artwork, expressions and a voice whenever you’re ready.':'Name a setting and optionally upload a portrait background. Reuse it across episodes.'}</p><button class=primary onclick="asset('${k}',-1)">+ Add ${cast?'character':'background'}</button></div><div class=stack aria-hidden=true><b>+</b></div></article><div class=grid>${['Characters & voices','Backgrounds','Episode editor'].map((name,j)=>`<button class=step onclick="show(${[1,2,0][j]})"><small>0${j+1} &nbsp; / &nbsp; ${[db.cast.length+' profiles',db.sets.length+' settings','Write dialogue'][j]}</small><h3>${name} ↗</h3></button>`).join('')}</div>`
 }
-const baseLook={framing:'Portrait',age:'Youth',build:'Regular',outfit:'Hoodie',trousers:'303552',trim:'F5AC49',mood:'Joy',cut:'Sweep',accessory:'Headphones',lighting:'Sunset',quality:'Draft',skin:'CF8050',hair:'492337',iris:'487F75',coat:'147E84',yaw:14}
+const baseLook={jaw:'Soft',eyes:'Standard',nose:'Medium',brows:'Natural',freckles:'On',framing:'Portrait',age:'Youth',build:'Regular',outfit:'Hoodie',trousers:'303552',trim:'F5AC49',mood:'Joy',cut:'Sweep',accessory:'Headphones',lighting:'Sunset',quality:'Draft',skin:'CF8050',hair:'492337',iris:'487F75',coat:'147E84',yaw:14}
 const artDirection='Original stylized 3D feature animation. Rounded, readable silhouettes, expressive proportions and soft organic surfaces. Large glossy eyes with crisp catchlights, mobile brows and sculpted hair clumps. Warm cinematic key, soft bounced light, golden rim, shallow depth of field, tactile satin and matte materials. Avoid photorealism and flat illustration.'
 let castKey='',rendering=false
 const studioDefaults={...baseLook,framing:'Full body',outfit:'Varsity'}
@@ -85,7 +88,7 @@ function checkedStyle(input,form){
  for(let name of Object.keys(baseLook)){
  if(!(name in input))continue
  let part=input[name]
- if(name==='yaw'){if(!Number.isInteger(part)||Math.abs(part)>32)throw Error()}
+ if(name==='yaw'){if(!Number.isInteger(part)||Math.abs(part)>180)throw Error()}
  else if(designColors.includes(name)){if(typeof part!=='string'||!/^[0-9a-f]{6}$/i.test(part))throw Error()}
  else if(!Array.from(form.elements.namedItem(name).options).some(o=>o.value===part))throw Error()
  value[name]=part
@@ -120,6 +123,68 @@ function saveDesign(){
  el('resultLabel').textContent='Settings saved · Render to update the still'
  save()
 }
+const moodTags={Joy:'Happy',Wonder:'Surprised',Concern:'Concern',Calm:'Neutral',Angry:'Angry',Sad:'Sad',Confused:'Confused',Laugh:'Laugh'}
+const validImage=url=>typeof url==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)
+function archiveRender(target,values,png){
+ if(!validImage(png))throw Error('Expected a PNG render')
+ let slot=values.framing==='Full body'?'figure':'portrait'
+ let settingsKey=slot==='figure'?'lastFigureDesign':'lastDesign'
+ let old=target[slot],history=target.gallery??=[]
+ if(validImage(old)&&!history.some(row=>row.png===old)){
+ history.push({png:old,settings:target[settingsKey]||null})
+ }
+ target[slot]=png
+ target[settingsKey]={...values}
+ if(!history.some(row=>row.png===png))history.push({png,settings:{...values}})
+}
+function savedPanel(target){
+ let history=target.gallery||[]
+ return `<details class=saved open><summary>Saved stills · ${history.length}</summary>
+ ${history.length?'':'<small>Each new render stays here with its original settings. Use Back up to keep a copy outside this browser.</small>'}
+ <div class=stills>${history.map((row,i)=>{
+ if(!validImage(row?.png))return ''
+ let v=row.settings,tag=v&&Object.hasOwn(moodTags,v.mood)?moodTags[v.mood]:null
+ return `<div class=take><a href="${row.png}" download="Still-${i+1}.png"><img loading=lazy alt="Download still ${i+1}" src="${row.png}"></a>
+ <b>${v?esc(v.mood)+' · '+esc(v.yaw)+'°':'Earlier render'}</b>
+ <small>${esc(v?.framing)} · #${i+1}</small>
+ ${v?`<button onclick="recall(${i})">Load settings</button>`:''}
+ ${target!==db&&tag?`<button onclick="assignStill(${i})">Use for ${tag}</button>`:''}
+ <button onclick="forgetStill(${i})">Remove</button></div>`
+ }).reverse().join('')}</div></details>`
+}
+function recall(i){
+ let target=designTarget()
+ try{
+ target.design=checkedStyle(target.gallery[i].settings,el('designer'))
+ save();designPanel()
+ el('progress').textContent='Settings loaded. Your previous stills are unchanged.'
+ }catch{alert('Could not load these settings.')}
+}
+function assignStill(i){
+ let target=designTarget(),row=target.gallery[i],m=row.settings?.mood
+ if(target===db||!validImage(row.png)||!Object.hasOwn(moodTags,m))return
+ let tag=moodTags[m]
+ if(target.art?.[tag]&&!confirm('Replace the current '+tag+' artwork for '+target.name+'?'))return
+ target.art={...target.art,[tag]:row.png};save()
+ el('progress').textContent='Assigned to ['+target.name.toUpperCase()+' - '+tag.toUpperCase()+']. Completed episodes stay unchanged.'
+}
+function forgetStill(i){
+ let target=designTarget(),row=target.gallery[i]
+ if(!confirm('Remove this saved still? Existing artwork assignments and completed episodes will remain.'))return
+ target.gallery.splice(i,1)
+ for(let slot of ['portrait','figure']){
+ if(target[slot]!==row.png)continue
+ let earlier=target.gallery.slice().reverse().find(x=>x.settings?.framing===(slot==='figure'?'Full body':'Portrait'))
+ target[slot]=earlier?.png
+ target[slot==='figure'?'lastFigureDesign':'lastDesign']=earlier?.settings
+ }
+ save();designPanel()
+}
+function turnTo(angle){
+ el('designer').elements.namedItem('yaw').value=angle
+ saveDesign()
+}
+
 function designPanel(){
  let target=designTarget(),v=settingsFor(target),slot=currentImageKey(target),full=slot==='figure'
  let photo=target[slot],previous=target[full?'lastFigureDesign':'lastDesign']
@@ -142,16 +207,24 @@ function designPanel(){
  <h3>Shape & expression</h3>
  ${opt('cut','Hair silhouette',['Sweep','Buns','Bob'])}
  ${opt('accessory','Accessory',['Headphones','Glasses','None'])}
- ${opt('mood','Expression',['Joy','Wonder','Calm','Concern'])}
+ ${opt('mood','Expression',Object.keys(moodTags))}
+ <details open><summary>Face details</summary><div class=pair>
+ ${opt('jaw','Jaw',['Soft','Round','Tapered'])}
+ ${opt('eyes','Eye size',['Compact','Standard','Large'])}
+ ${opt('brows','Eyebrows',['Fine','Natural','Bold'])}
+ ${opt('nose','Nose',['Small','Medium','Wide'])}
+ ${opt('freckles','Freckles',['On','Off'])}
+ </div></details>
  <h3>Materials</h3>
  <div class=swatches>${color('skin','Skin')}${color('hair','Hair')}${color('iris','Iris')}${color('coat','Top')}${color('trousers','Pants')}${color('trim','Trim')}</div>
  ${opt('lighting','Light rig',['Sunset','Cozy'])}
- <label>Camera angle · <span id=degrees>${esc(v.yaw)}°</span><input type=range name=yaw min=-32 max=32 value="${esc(v.yaw)}" oninput="el('degrees').textContent=this.value+'°'"></label>
+ <label>Character angle · <span id=degrees>${esc(v.yaw)}°</span><input type=range name=yaw min=-180 max=180 value="${esc(v.yaw)}" oninput="el('degrees').textContent=this.value+'°'"></label>
+ <div class=angles>${[['Front',0],['¾',40],['Left',-90],['Right',90],['Back',180]].map(([label,angle])=>`<button type=button onclick="turnTo(${angle})">${label}</button>`).join('')}</div>
  ${opt('quality','CPU quality',['Draft','Fine'])}
  </fieldset></form></article>
  <article class="stage3 panel"><div class=row><small>BLENDER CYCLES</small><small class=push>4 : 5 &nbsp; / &nbsp; ${full?'FULL BODY':'PORTRAIT'}</small></div>
  <img id=still alt="3D character portrait" src="${stored?photo:full?'figure.webp':'portrait.webp'}">
- <div class=row><small id=resultLabel>${stored?(matches?'Rendered with these settings':'Previous render · Settings changed'):'Example only · Render to see your settings'}</small><button class=push onclick="downloadStill()">Save image</button></div></article>
+ <div class=row><small id=resultLabel>${stored?(matches?'Rendered with these settings':'Previous render · Settings changed'):'Example only · Render to see your settings'}</small><button class=push onclick="downloadStill()">Save image</button></div>${savedPanel(target)}</article>
  <article class=panel><h3>Still render</h3><p>Generate one still on your CPU. Each profile keeps its latest portrait and full-body image separately. Draft is 320 × 400. Fine is 640 × 800.</p>
  <button id=renderBtn class=primary onclick="newStill()" ${rendering?'disabled':''}>${rendering?'Rendering…':'Render still'}</button>
  <p role=status id=progress>${location.protocol==='file:'?'For custom renders, start StartReelDesk.py and use the local studio.':'Requires Blender on this computer. The reference image works without it.'}</p>
@@ -192,9 +265,7 @@ async function newStill(editable=false){
  result='Editable Blender scene prepared.';return
  }
  if(response.headers.get('content-type')!=='image/png')throw Error('Start the ReelDesk launcher to enable Blender.')
- let slot=currentImageKey(target)
- target[slot]=await fileData(await response.blob())
- target[slot==='figure'?'lastFigureDesign':'lastDesign']=values;save();result='Still ready. Saved locally with this profile.'
+ archiveRender(target,values,await fileData(await response.blob()));save();result='Still ready. Check the local save indicator and back up regularly.'
  }catch(error){result=error.message}
  finally{document.querySelectorAll('header, main').forEach(n=>n.inert=false);rendering=false;designPanel();el('progress').textContent=result}
 }
@@ -214,7 +285,7 @@ function previewLine(i){
  speech.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))alert('This installed voice could not play. Try another voice.')}
  speechSynthesis.cancel();speechSynthesis.speak(speech)
 }
-const slots=['Side','Back','Happy','Confused','Angry','Sad','Surprised','Pose','Outfit']
+const slots=['Side','Back','Happy','Confused','Angry','Sad','Surprised','Pose','Outfit','Neutral','Concern','Laugh']
 function extraArt(a){return `<details><summary>Extra views, expressions and outfits</summary><small>Matching expression tags automatically switch the preview image.</small>${slots.map((n,i)=>`<label>${n} ${a.art?.[n]?'<br><img class=thumb src="'+esc(a.art[n])+'"> <input type=checkbox id=clear'+i+'> Remove':''}<input type=file id=slot${i} accept="image/png,image/jpeg,image/webp"></label>`).join('')}</details>`}
 function asset(k,j){
  let a=db[k][j]||{id:(k==='cast'?'CHAR-':'BG-')+pad(db[k].length+1),active:true,speed:1},d=el('modal')
@@ -319,7 +390,7 @@ async function attach(input,i){let f=input.files[0],x=spoken()[i],s=ep();if(!f)r
 function removeClip(i){delete ep().clips[spoken()[i].clip];save();update()}
 function manifest(){let {lines,errors}=parse(ep());if(errors.length)return alert(errors.join('\n'));download(ep().id+'.json',{id:ep().id,title:ep().name,look:anime()?'anime':'classic',cues:lines.map(({actor,bg,clip,...rest})=>({...rest,background:bg.id,character:actor?.id,name:actor?.name,voice:actor?.voice,speed:actor?.speed,recordingAttached:!!ep().clips[clip]}))})}
 let images=new Map()
-function artwork(x){let n=slots.slice(2,7).find(n=>key(n)===key(x.emotion));return (n&&x.actor.art?.[n])||x.actor.img}
+function artwork(x){let n=Object.entries(moodTags).find(([m,t])=>[key(m),key(t)].includes(key(x.emotion)))?.[1];return (n&&x.actor.art?.[n])||x.actor.img}
 async function preload(v){await Promise.all([...new Set(v.flatMap(x=>[x.bg,{img:artwork(x)}]))].map(async a=>{if(a?.img&&!images.has(a.img)){let im=new Image();im.src=a.img;await im.decode();images.set(a.img,im)}}))}
 async function move(step){clearInterval(previewTimer);let v=spoken();frame=(frame+step+v.length)%(v.length||1);if(v[frame])el('motion').value=v[frame].motion;timeline();try{await preload(v);if(!run&&el('cv'))draw(spoken()[frame])}catch{el('hint').textContent='Replace unreadable artwork.'}}
 function animeFor(s){return s.look?s.look==='anime':!s.snapshot}

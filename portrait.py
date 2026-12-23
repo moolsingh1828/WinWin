@@ -79,11 +79,24 @@ mood=p.get('mood','Joy')
 surprise=mood=='Wonder'
 worry=mood=='Concern'
 joy=mood=='Joy'
+angry=mood=='Angry'
+sad=mood=='Sad'
+laugh=mood=='Laugh'
+puzzled=mood=='Confused'
+taper={'Round':.06,'Soft':.19,'Tapered':.32}[p.get('jaw','Soft')]
+eye_size={'Compact':.86,'Standard':1,'Large':1.09}[p.get('eyes','Standard')]
+brow_size={'Fine':.038,'Natural':.063,'Bold':.078}[p.get('brows','Natural')]
+nose_size={'Small':.78,'Medium':1,'Wide':1.24}[p.get('nose','Medium')]
+
+def face_y(x,z):
+    t=(z-3)/1.14
+    return -.91*((max(0,1-t*t-(x/(1.04*(1+min(0,t)*taper)))**2))**.5-min(0,t)*.16)
+
 # Broad upper face and a tapered jaw.
 head=ball('Head',(0,0,3),(1.04,.91,1.14),skin)
 for v in head.data.vertices:
     z=v.co.z
-    v.co.x*=1+min(z,0)*.19
+    v.co.x*=1+min(z,0)*taper
     if z<0: v.co.y+=z*.16
 # Build the outfit and limbs in a shared coordinate system anchored at the neck.
 age = p.get('age', 'Youth')
@@ -175,27 +188,57 @@ for s in (-1,1):
     ball('Ear',(s*.995,-.01,2.81),(.235,.17,.316),skin)
     ball('Ear inner',(s*1.06,-.157,2.81),(.104,.038,.169),rose)
     x=.405*s
-    h=.337 if surprise else .297
-    ball('Eye',(x,-.792,3.01),(.284,.186,h),white)
-    ball('Limbal ring',(x-.026*s,-.95,3.016),(.18,.067,.213),ink)
-    ball('Iris',(x-.026*s,-.966,3.012),(.17,.066,.20),iris)
-    ball('Pupil',(x-.027*s,-1.008,3.038),(.12,.042,.144),pupil)
-    ball('Glint',(x-.026*s-.052,-1.049,3.109),(.044,.016,.044),shine)
-    ball('Glint small',(x-.026*s+.069,-1.041,2.974),(.018,.012,.018),shine)
-    line('Lid',[(s*.126,-.891,3.008,.12),(s*.23,-.899,3.01+h*.78,.84),(s*.435,-.82,3.01+h,1),(s*.633,-.743,3.01+h*.61,.92),(s*.71,-.69,3.055,.1)],.032,ink)
-    brow=3.45+(.08 if surprise else 0)+(.06 if s==1 and joy else 0)
-    line('Brow',[(s*.191,-.867,brow+(.09 if worry else -.047),.42),(s*.389,-.803,brow+.03),(s*.591,-.699,brow-.01,.76),(s*.73,-.57,brow-.084,.09)],.063,hair)
-    for xx,zz in [(.44,2.604),(.53,2.658),(.593,2.571)]:
-        z=(zz-3)/1.14
-        yy=-.91*(max(.01,1-z*z-(xx/(1.04*(1+.19*z)))**2)**.5-z*.16)
-        ball('Freckle',(s*xx,yy,zz),(.022,.014,.019),rose)
-ball('Nose',(0,-.918,2.723),(.133,.121,.106),skin)
-if surprise:
-    ball('Gasp',(0,-.865,2.423),(.098,.053,.123),lip)
+    if laugh:
+        line('Happy lid',[(s*a,face_y(a,b)-.035,b,w) for a,b,w in
+             [(.147,2.98,.25),(.37,3.12,1),(.55,3.08,.95),(.674,3,.16)]],.04,ink)
+    else:
+        eye_parts=set(scene.objects)
+        h=.337 if surprise else .297
+        ball('Eye',(x,-.792,3.01),(.284,.186,h),white)
+        ball('Limbal ring',(x-.026*s,-.95,3.016),(.18,.067,.213),ink)
+        ball('Iris',(x-.026*s,-.966,3.012),(.17,.066,.20),iris)
+        ball('Pupil',(x-.027*s,-1.008,3.038),(.12,.042,.144),pupil)
+        ball('Glint',(x-.026*s-.052,-1.049,3.109),(.044,.016,.044),shine)
+        ball('Glint small',(x-.026*s+.069,-1.041,2.974),(.018,.012,.018),shine)
+        line('Lid',[(s*.126,-.891,3.008,.12),(s*.23,-.899,3.01+h*.78,.84),(s*.435,-.82,3.01+h,1),(s*.633,-.743,3.01+h*.61,.92),(s*.71,-.69,3.055,.1)],.032,ink)
+        # Scale each complete eye about its center so highlights stay on the cornea.
+        group=bpy.data.objects.new('Eye assembly',None)
+        scene.collection.objects.link(group)
+        center=Vector((x,-.792,3.01))
+        group.location=center
+        for obj in set(scene.objects)-eye_parts-{group}:
+            obj.parent=group
+            obj.location-=center
+        group.scale=(eye_size,1,eye_size*(.86 if angry else 1))
+    rise=(.068 if surprise or laugh else .045 if s==1 and joy else 0)
+    if puzzled:
+        rise=.095 if s==1 else -.047
+    slope=.134 if angry else -.12 if worry or sad else -.05
+    base=3.445+rise+(.045 if eye_size>1 else 0)
+    arch=[(.18,base-slope*.68-.044,.44),(.38,base+.022,1),
+          (.58,base+slope*.55,.77),(.727,base+slope-.05,.1)]
+    line('Brow',[(s*a,face_y(a,b)-.026,b,w) for a,b,w in arch],brow_size,hair)
+    if p.get('freckles','On')=='On':
+        for xx,zz in [(.44,2.604),(.53,2.658),(.593,2.571)]:
+            ball('Freckle',(s*xx,face_y(xx,zz),zz),(.022,.014,.019),rose)
+ball('Nose',(0,-.918,2.723),(.133*nose_size,.121*nose_size,.106*nose_size),skin)
+if laugh:
+    ball('Open smile',(0,-.884,2.425),(.233,.054,.148),lip)
+    ball('Teeth',(0,-.925,2.492),(.179,.024,.043),cream)
+    ball('Tongue',(0,-.927,2.354),(.112,.019,.047),rose)
+elif surprise:
+    ball('Gasp',(0,-.87,2.423),(.098,.053,.123),lip)
 else:
-    mid=2.347 if joy else 2.447
-    corner=2.49 if joy else 2.39 if worry else 2.45
-    line('Smile',[(-.31,-.838,corner,.25),(-.18,-.874,(mid+corner)/2-.02), (0,-.876,mid),(.18,-.874,(mid+corner)/2-.02),(.31,-.838,corner,.25)],.025,lip)
+    mid,corner,width={'Joy':(2.347,2.49,.31),'Sad':(2.49,2.32,.24),
+        'Angry':(2.47,2.40,.28),'Confused':(2.42,2.41,.23),
+        'Concern':(2.455,2.398,.19),'Calm':(2.418,2.445,.23)}[mood]
+    points=[]
+    for t in [-1,-.6,0,.6,1]:
+        x=width*t
+        z=mid+(corner-mid)*t*t+(.055*t if puzzled else 0)
+        points.append((x,face_y(x,z)-.012,z,.3 if abs(t)==1 else 1))
+    line('Mouth',points,.026,lip)
+ball('Back hair',(0,.456,3.21),(1.012,.578,.94),hair)
 ball('Hair cap',(0,.22,3.55),(1.115,.96,.84),hair)
 for s in (-1,1):
     ball('Temple',(s*.914,.017,3.424),(.202,.55,.541),hair,(0,s*.16,0))
@@ -223,6 +266,14 @@ if p.get('accessory')=='Glasses':
         line('Temple arm',[(.757*side,-1.085,3.065),(1.03*side,-.53,3.1),(1.074*side,0,3.06)],.026,brass)
     line('Bridge',[(-.083,-1.086,3.042),(0,-1.104,3.092),(.083,-1.086,3.042)],.026,brass)
 
+# Rotate only the character. The cyclorama, lights and camera remain fixed.
+turntable=bpy.data.objects.new('Character turntable',None)
+scene.collection.objects.link(turntable)
+for obj in list(scene.objects):
+    if obj!=turntable and obj.parent is None:
+        obj.parent=turntable
+turntable.rotation_euler.z=-math.radians(p.get('yaw',14))
+
 def aim(obj,target):
     obj.rotation_euler=(Vector(target)-obj.location).to_track_quat('-Z','Y').to_euler()
 def light(name,pos,color,energy,size):
@@ -248,13 +299,13 @@ if full:
     bpy.ops.mesh.primitive_plane_add(size=60,location=(0,0,floor))
     bpy.context.object.data.materials.append(wall)
     light('Low fill',(-2,-4,floor+1.3),(.73,.83,1),190,4)
-yaw=math.radians(p.get('yaw',14))
+yaw=0
 bpy.ops.object.camera_add(location=(sin(yaw)*10,-cos(yaw)*10,3.19))
 scene.camera=cam=bpy.context.object
 aim(cam,(0,0,2.63))
 cam.data.lens=77
 cam.data.dof.use_dof=True
-cam.data.dof.focus_distance=9.05
+cam.data.dof.focus_distance=9.05 if abs(p.get('yaw',14))<60 else 9.35
 cam.data.dof.aperture_fstop=.42
 if full:
     mid=(4.63+floor)/2

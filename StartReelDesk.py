@@ -32,12 +32,15 @@ def blender():
 def check(raw):
     if type(raw) is not dict:
         raise ValueError()
-    enums = {"mood": ("Joy", "Wonder", "Concern", "Calm"),
+    enums = {"mood": ("Joy", "Wonder", "Concern", "Calm", "Angry", "Sad", "Confused", "Laugh"),
              "cut": ("Sweep", "Buns", "Bob"), "accessory": ("Headphones", "Glasses", "None"),
              "lighting": ("Sunset", "Cozy"), "quality": ("Draft", "Fine")}
-    defaults = {"framing": "Portrait", "age": "Youth", "build": "Regular",
+    defaults = {"eyes":"Standard", "brows":"Natural", "nose":"Medium",
+                "freckles":"On", "jaw":"Soft", "framing": "Portrait", "age": "Youth", "build": "Regular",
                 "outfit": "Hoodie", "trousers": "303552", "trim": "F5AC49"}
-    enums.update(framing=("Portrait", "Full body"), age=("Child","Youth","Adult","Elder"),
+    enums.update(eyes=("Compact","Standard","Large"), brows=("Fine","Natural","Bold"),
+                 nose=("Small","Medium","Wide"), freckles=("On","Off"),
+                 jaw=("Tapered","Soft","Round"), framing=("Portrait", "Full body"), age=("Child","Youth","Adult","Elder"),
                  build=("Slim","Regular","Broad"), outfit=("Hoodie","Varsity","Turtleneck"))
     raw = {**defaults, **raw}
     out = {}
@@ -49,7 +52,7 @@ def check(raw):
         if not re.fullmatch("[A-Fa-f0-9]{6}", raw.get(name, "")):
             raise ValueError()
         out[name] = raw[name]
-    if type(raw.get("yaw")) is not int or not -32 <= raw["yaw"] <= 32:
+    if type(raw.get("yaw")) is not int or not -180 <= raw["yaw"] <= 180:
         raise ValueError()
     out["yaw"] = raw["yaw"]
     out["width"], out["samples"] = (640, 32) if out["quality"] == "Fine" else (320, 10)

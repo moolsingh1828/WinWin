@@ -1,4 +1,4 @@
-# ReelDesk 0.6 · WinWin
+# ReelDesk 0.7 · WinWin
 
 A local cartoon production workspace for original cast design, scripts, voices and still portraits.
 
@@ -19,11 +19,38 @@ Open [the local studio](http://127.0.0.1:8794/) if it does not open automaticall
 ## Create a character
 
 - Open **3D studio**. The sample works before you create your own cast.
-- Choose Full body or Portrait, then set age proportions, build, clothing, accessory, expression, colors, lighting and camera angle. Existing 0.5 profiles start in Portrait. New profiles start in Full body. Start in Draft.
+- Choose Full body or Portrait, then set age proportions, build, clothing, accessory, expression, colors, lighting and character angle. Profiles saved before 0.6 open in Portrait. New profiles start in Full body. Start in Draft.
 - Click **Render still** for a CPU render. The previous image stays visible until the new one finishes. Rendering can take several minutes.
-- Create a character in **Characters & voices**, then select that profile in **3D studio** to save independent settings. Each profile keeps its most recent full-body image and portrait separately. Use **Save image** before replacing a still in the same framing.
+- Create a character in **Characters & voices**, then select that profile in **3D studio** to save independent settings. Each profile keeps its most recent full-body image and portrait separately. New renders also go into **Saved stills** with their original settings.
 - **Use as master image** requires confirmation. The full portrait includes the backdrop. Expression-specific uploads take priority over the master in storyboards.
 - **Export style JSON** records the art direction and current settings. Use **Import style** to reuse settings across profiles. A style file contains controls and the art brief, excluding the character name, recordings and images. The renderer uses the controls, not arbitrary natural-language prompts.
+
+## Face design and reusable expressions
+
+1. Select your character in **3D studio**. Choose **Portrait** for a close-up. Under **Face details**, set jaw shape, eye size, eyebrow thickness, nose size and freckles.
+2. Choose an expression and a viewing angle. The character rotates under fixed lights. Use Front, ¾, Left, Right or Back for repeatable views. Press **Render still** after each change.
+3. Under **Saved stills**, click a thumbnail to download its PNG. **Load settings** restores the design controls without rendering again. **Use for Happy** and similar buttons assign the image to a dialogue tag. Select a named character to see these buttons.
+4. Use a matching tag in **Episodes**. For example, if you created Ria and a background called Home, assign a Laugh still to Ria and enter this script.
+
+```text
+[SCENE 01]
+[BACKGROUND: HOME]
+[RIA - LAUGH]
+Mujhe laga aaj Sunday hai!
+```
+
+| Expression | Dialogue tag |
+| --- | --- |
+| Joy | HAPPY or JOY |
+| Wonder | SURPRISED or WONDER |
+| Calm | NEUTRAL or CALM |
+| Concern | CONCERN |
+| Angry | ANGRY |
+| Sad | SAD |
+| Confused | CONFUSED |
+| Laugh | LAUGH |
+
+Expression artwork takes precedence over the master. Removing a still from the gallery leaves assigned images and completed episodes intact. Saved stills use local browser storage. Back up regularly, especially before clearing browser data. Existing 0.6 images enter the gallery when a newer render replaces them.
 
 ## Editable Blender export
 
