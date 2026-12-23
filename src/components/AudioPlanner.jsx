@@ -91,6 +91,19 @@ export default function AudioPlanner({ rows = [], registry, report, text, downlo
             recording is present.
           </p>
         </div>
+        <details className="mt-4">
+          <summary>Match a soundtrack to a draft</summary>
+          <p className="hint">
+            Choose files from the same edit. Check duration and format first, replacing the sample names with
+            your own.
+          </p>
+          <code className="my-2 block text-xs text-lime-200">
+            npm run finish -- out/draft.mp4 out/master.wav --check
+          </code>
+          <p className="hint">
+            Remove --check to combine the tracks into a new final MP4. Existing outputs stay intact.
+          </p>
+        </details>
       </aside>
       <article className="panel">
         <div className="flex justify-between gap-2">

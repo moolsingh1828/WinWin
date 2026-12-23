@@ -70,3 +70,49 @@ test('Interrupted saves restore the working draft and stale board edits fail', (
   commitBoard(storage, empty, { ...empty, episodes: [episode] });
   assert.throws(() => commitBoard(storage, empty, empty), /another tab/);
 });
+
+import { arrange } from '../src/production.js';
+test('Reordering and duplicating scenes keeps the right layout, speaker and voice file', () => {
+  const second = { ...scene, explain_line: 'Second', speaker: 'char_lomdi', vo_file: 'audio/vo_03.wav' };
+  const start = { ...episode, scenes: [scene, second] };
+  const moved = arrange(start, layout, 0, 'later', registry);
+  const story = JSON.parse(moved.draft.text);
+  assert.equal(story.scenes[0].speaker, 'char_lomdi');
+  assert.equal(story.scenes[0].vo_file, 'audio/vo_03.wav');
+  assert.deepEqual(moved.layout['1_char_lomdi'], layout['0_char_lomdi']);
+  const duplicated = arrange(story, moved.layout, 1, 'duplicate', registry);
+  assert.equal(JSON.parse(duplicated.draft.text).scenes[2].vo_file, 'audio/vo_04.wav');
+  assert.equal(duplicated.layout['2_camera'], 'Pan left');
+  assert.deepEqual(duplicated.layout['2_char_lomdi'].keys, layout['0_char_lomdi'].keys);
+  assert.throws(() => arrange(episode, layout, 0, 'delete', registry));
+});
+test('Removing the only use of an approved request leaves no orphan request', () => {
+  const story = {
+    ...episode,
+    asset_requests: [{ id: 'prop_new', description: 'Box', status: 'approved' }],
+    scenes: [scene, { ...scene, props: ['prop_new'] }],
+  };
+  const next = arrange(story, {}, 1, 'delete', registry);
+  assert.deepEqual(JSON.parse(next.draft.text).asset_requests, []);
+  assert.deepEqual(next.draft.decisions, {});
+});
+import { restoreBoard } from '../src/production.js';
+test('Production backups merge without replacing matching records or importing invalid positions', () => {
+  const empty = { episodes: [], templates: [] };
+  const settings = {
+    '0_char_lomdi': { x: 150, y: 450, size: 220, look: 'coat', keys: [{ frame: 0, x: 1, y: 2, size: 20 }] },
+  };
+  const doc = {
+    format: 'winwin-production-1',
+    episodes: [{ manifest: episode, complete: true, layout: settings }],
+    templates: [captureTemplate('Night', episode, 0, settings)],
+  };
+  const first = restoreBoard(doc, empty, registry);
+  assert.equal(first.added, 2);
+  assert.equal(first.next.episodes[0].layout['0_char_lomdi'].look, 'coat');
+  assert.equal(first.next.templates[0].layout['0_char_lomdi'].keys.length, 1);
+  assert.equal(restoreBoard(doc, first.next, registry).skipped, 2);
+  settings['0_char_lomdi'].size = 1e9;
+  assert.throws(() => restoreBoard(doc, empty, registry), /size/);
+  assert.deepEqual(empty, { episodes: [], templates: [] });
+});

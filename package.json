@@ -13,7 +13,9 @@
     "render": "node scripts/render.js",
     "plan": "node scripts/render.js --plan",
     "delta": "node scripts/render.js --delta",
-    "audio": "node scripts/mix.js"
+    "audio": "node scripts/mix.js",
+    "finish": "node scripts/finish.js",
+    "test": "node --test --test-skip-pattern=\"Optional local worker\" tests/cache.test.js tests/keyframes.test.js tests/library.test.js tests/production.test.js tests/video.test.js tests/voices.test.js"
   },
   "dependencies": {
     "react": "^19.2.0",

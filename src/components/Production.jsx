@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import {
+  restoreBoard,
+  arrange,
   readBoard,
   commitBoard,
   getLayout,
@@ -113,6 +115,52 @@ export default function Production({ registry, library, report, update, storageK
         (result.pending ? '. Review the new requests in Manifest.' : '.'),
     );
   }
+  function sequence(i, operation) {
+    if (
+      operation === 'delete' &&
+      !confirm(
+        'Remove scene ' +
+          (i + 1) +
+          ' from this working draft? Saved episodes and media files stay unchanged.',
+      )
+    )
+      return;
+    const result = arrange(current, layout, i, operation, registry);
+    commit({}, { [storageKey]: result.draft, [layoutKey(current.title)]: result.layout });
+    update(result.draft);
+    select(result.focus);
+    notify(
+      operation === 'duplicate'
+        ? 'Duplicated scene with a separate recording path.'
+        : operation === 'delete'
+          ? 'Scene removed.'
+          : 'Scene moved with its camera, keyframes and voice file.',
+    );
+  }
+  async function restore(file) {
+    if (!file) return;
+    try {
+      if (file.size > 6 * 1024 * 1024) throw Error('Production backup exceeds 6 MB.');
+      const result = restoreBoard(JSON.parse(await file.text()), board, registry);
+      if (
+        result.added &&
+        !confirm(
+          'Import ' +
+            result.added +
+            ' new records? ' +
+            result.skipped +
+            ' matching names will stay unchanged.',
+        )
+      )
+        return;
+      if (result.added) commit(result.next);
+      warn('');
+      notify('Imported ' + result.added + ' records. Skipped ' + result.skipped + ' matching names.');
+    } catch (e) {
+      notify('');
+      warn(e.message);
+    }
+  }
   function remove(type, item) {
     if (!confirm('Delete this saved copy from this browser? The working draft will stay unchanged.')) return;
     commit({ [type]: board[type].filter((v) => v !== item) });
@@ -157,7 +205,7 @@ export default function Production({ registry, library, report, update, storageK
                   style={{ width: (100 * summary.ready) / summary.stats.length + '%' }}
                 />
               </div>
-              <div className="max-h-64 overflow-auto">
+              <div className="max-h-96 overflow-auto">
                 {summary.stats.map((s, i) => (
                   <div key={i} className="border-b border-zinc-700 py-3 text-sm">
                     <div className="flex items-start justify-between gap-3">
@@ -167,6 +215,27 @@ export default function Production({ registry, library, report, update, storageK
                       <span className={s.missing.length ? 'text-amber-200' : 'text-lime-200'}>
                         {s.missing.length ? 'Missing references' : 'Visuals ready'}
                       </span>
+                    </div>
+                    <p className="mt-2 text-sm text-zinc-300">
+                      {current.scenes[i].explain_line || current.scenes[i].background}
+                    </p>
+                    <div className="my-2 flex flex-wrap items-center gap-3">
+                      {[
+                        ['earlier', '↑ Earlier', i === 0],
+                        ['later', '↓ Later', i === summary.stats.length - 1],
+                        ['duplicate', 'Duplicate', false],
+                        ['delete', 'Remove', summary.stats.length === 1],
+                      ].map(([action, label, disabled]) => (
+                        <button
+                          key={action}
+                          aria-label={action + ' scene ' + (i + 1)}
+                          className="plain"
+                          disabled={disabled}
+                          onClick={() => attempt(() => sequence(i, action))}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
                     {s.missing.length > 0 && (
                       <p className="hint">
@@ -352,6 +421,35 @@ export default function Production({ registry, library, report, update, storageK
         >
           Export usage
         </button>
+      </section>
+      <section className="panel">
+        <h2>Production backup</h2>
+        <p className="hint">
+          Save your working episode first. This backup includes saved scripts, layouts, templates and
+          progress. Back up the character library separately and keep your audio files. Restore the library
+          first on a new device. Matching titles and template names are skipped.
+        </p>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <button
+            disabled={!board.episodes.length && !board.templates.length}
+            onClick={() => download('winwin-production.json', { format: 'winwin-production-1', ...board })}
+          >
+            Back up production
+          </button>
+          <label>
+            Restore production
+            <input
+              type="file"
+              accept=".json"
+              aria-label="Restore production"
+              onChange={(e) => {
+                const file = e.target.files[0];
+                e.target.value = '';
+                restore(file);
+              }}
+            />
+          </label>
+        </div>
       </section>
     </div>
   );

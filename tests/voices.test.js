@@ -45,3 +45,24 @@ test('Mixer offsets effects by 1600 samples per frame and flags missing tracks',
   assert.match(job.args.join(' '), /volume=-12dB/);
   assert.deepEqual(sceneMix(track, () => false).missing, ['audio/vo_01.wav', 'bgm_a', 'sfx_note']);
 });
+
+import { checkPair, muxArgs } from '../scripts/finish.js';
+test('Finish preflight checks compatible audio and video without running an encoder', () => {
+  const v = {
+    width: 1080,
+    height: 1920,
+    pix_fmt: 'yuv420p',
+    codec_name: 'h264',
+    avg_frame_rate: '30/1',
+    r_frame_rate: '30000/1000',
+    duration: '10.000',
+  };
+  const a = { duration: '10.005', sample_rate: '48000', channels: 2 };
+  assert.equal(checkPair(v, a), 10);
+  assert.throws(() => checkPair(v, { ...a, duration: 9.8 }), /durations/);
+  assert.throws(() => checkPair({ ...v, avg_frame_rate: '25/1' }, a), /30 fps/);
+  assert.throws(() => checkPair(v, { ...a, channels: 1 }), /stereo/);
+  const args = muxArgs('one.mp4', 'two.wav', 'out.mp4');
+  assert.equal(args[args.indexOf('-c:v') + 1], 'copy');
+  assert.ok(args.includes('-n'));
+});
