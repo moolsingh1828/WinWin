@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { demo, timeline, positions } from '../src/jugnu.js';
+import { taali, taaliScore, blocking, demo, timeline, positions } from '../src/jugnu.js';
 import { resolveManifest } from '../src/resolver.js';
 
 test('Jugnu resolves against the seed registry and has three contiguous shots', () => {
@@ -59,4 +59,38 @@ test('Optional local worker encodes the requested frame count', async (t) => {
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+test('Taali uses only existing IDs and the clap hits on frame 192', () => {
+  const seed = JSON.parse(readFileSync(new URL('../public/registry.json', import.meta.url)));
+  const report = resolveManifest(taali, seed);
+  assert.ok(report.valid);
+  assert.deepEqual(report.missing_assets, []);
+  const frames = timeline(report.manifest).at(-1).end;
+  const samples = taaliScore();
+  assert.equal(samples.length, frames * 1600);
+  assert.equal(blocking(192 / 30).reach, 1);
+  assert.equal(blocking(192 / 30).arrival, 1);
+  const peak = (a, b) => samples.subarray(1600 * a, 1600 * b).reduce((m, n) => Math.max(m, Math.abs(n)), 0);
+  assert.ok(peak(192, 194) > peak(189, 192));
+  assert.ok(peak(0, frames) < 1);
+});
+test('Drafts render the built-in fox and bear without external files', async (t) => {
+  let createCanvas;
+  try {
+    ({ createCanvas } = await import('@napi-rs/canvas'));
+  } catch {
+    return t.skip('Canvas not installed');
+  }
+  const { draftPainter } = await import('../src/jugnu.js');
+  const scene = timeline(taali)[0];
+  const canvas = createCanvas(270, 480);
+  const draw = draftPainter(canvas, new Map(), {}, () => createCanvas(1, 1));
+  draw({ ...scene, characters: [] }, 0);
+  const get = (x) => canvas.getContext('2d').getImageData(x, 225, 30, 40).data;
+  const left = get(75),
+    right = get(165);
+  draw(scene, 0);
+  assert.notDeepEqual(get(75), left);
+  assert.notDeepEqual(get(165), right);
 });

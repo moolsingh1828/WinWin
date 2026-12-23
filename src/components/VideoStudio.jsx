@@ -1,8 +1,22 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { demo, painter, timeline, draftPainter, positions } from '../jugnu.js';
+import {
+  taali,
+  taaliScore,
+  taaliPainter,
+  builtIn,
+  demo,
+  painter,
+  timeline,
+  draftPainter,
+  positions,
+} from '../jugnu.js';
 
 export default function VideoStudio({ report, library, download }) {
-  const [sample, choose] = useState(true),
+  const [mode, choose] = useState(0),
+    sample = mode !== 2,
+    duo = mode === 0,
+    [sound, setSound] = useState(true),
+    audio = useRef(null),
     [frame, seek] = useState(0),
     [playing, play] = useState(false);
   const [images, loaded] = useState(new Map()),
@@ -18,14 +32,14 @@ export default function VideoStudio({ report, library, download }) {
   const canvas = useRef(),
     draw = useRef(),
     drag = useRef();
-  const story = sample ? demo : report.manifest;
+  const story = duo ? taali : sample ? demo : report.manifest;
   const shots = useMemo(() => timeline(story), [story]);
   const total = shots.at(-1).end,
     scene = shots.find((s) => frame < s.end) || shots.at(-1);
   const cast = positions(scene, layout),
     actor = cast[selected] || cast[0];
   const required = [...new Set(shots.flatMap((s) => [s.background, ...s.characters]))];
-  const missing = sample ? [] : required.filter((id) => !images.has(id));
+  const missing = sample ? [] : required.filter((id) => !images.has(id) && !builtIn.includes(id));
   useEffect(() => {
     if (sample) return;
     let alive = true;
@@ -49,17 +63,48 @@ export default function VideoStudio({ report, library, download }) {
     };
   }, [sample, library.rows, story]);
   useEffect(() => {
-    draw.current = sample ? painter(canvas.current) : draftPainter(canvas.current, images, layout);
-  }, [sample, images, layout]);
+    draw.current = duo
+      ? taaliPainter(canvas.current)
+      : sample
+        ? painter(canvas.current)
+        : draftPainter(canvas.current, images, layout);
+  }, [duo, sample, images, layout]);
   useEffect(() => {
     if (sample) draw.current(frame / 30);
     else draw.current(scene, frame);
   }, [frame, scene, images, layout, sample]);
+  useEffect(
+    () => () => {
+      audio.current?.close();
+    },
+    [],
+  );
+  function toggle() {
+    if (!playing && duo && sound) {
+      try {
+        audio.current ??= new AudioContext();
+        audio.current.resume().catch(() => warn('Sound unavailable.'));
+      } catch {
+        warn('Sound unavailable.');
+      }
+    }
+    play(!playing);
+  }
   useEffect(() => {
     if (!playing) return;
-    let handle;
+    let handle, source;
+    const ctx = audio.current;
+    if (duo && ctx && sound) {
+      const pcm = taaliScore(),
+        buffer = ctx.createBuffer(1, pcm.length, 48000);
+      buffer.copyToChannel(pcm, 0);
+      source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+    }
     const start = performance.now(),
       offset = frame >= total - 1 ? 0 : frame;
+    source?.start(0, offset / 30);
     function tick(t) {
       const current = offset + Math.floor(Math.max(0, t - start) * 0.03);
       seek(Math.min(total - 1, current));
@@ -67,7 +112,10 @@ export default function VideoStudio({ report, library, download }) {
       else handle = requestAnimationFrame(tick);
     }
     handle = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(handle);
+    return () => {
+      cancelAnimationFrame(handle);
+      source?.stop();
+    };
   }, [playing, total]);
   function jump(n) {
     play(false);
@@ -136,7 +184,7 @@ export default function VideoStudio({ report, library, download }) {
           onChange={(e) => jump(+e.target.value)}
         />
         <div className="mt-2 flex items-center gap-2">
-          <button className="primary" onClick={() => play(!playing)}>
+          <button className="primary" onClick={toggle}>
             {playing ? 'Pause' : frame === total - 1 ? 'Replay' : 'Play'}
           </button>
           <button onClick={() => jump(0)}>Reset</button>
@@ -147,15 +195,15 @@ export default function VideoStudio({ report, library, download }) {
       </div>
       <div className="space-y-4">
         <section className="panel">
-          <div className="mb-4 flex gap-2">
-            {['Jugnu demo', 'My draft'].map((name, i) => (
+          <div className="mb-4 flex flex-wrap gap-2">
+            {['Taali', 'Jugnu demo', 'My draft'].map((name, i) => (
               <button
                 key={name}
-                disabled={i === 1 && !report.valid}
-                className={sample === (i === 0) ? 'selected' : ''}
+                disabled={i === 2 && !report.valid}
+                className={mode === i ? 'selected' : ''}
                 onClick={() => {
                   jump(0);
-                  choose(!i);
+                  choose(i);
                 }}
               >
                 {name}
@@ -164,8 +212,22 @@ export default function VideoStudio({ report, library, download }) {
           </div>
           <h2>{story.title}</h2>
           <p className="hint">
-            {shots.length} scenes · {total} frames · Silent preview
+            {shots.length} scenes · {total} frames · {duo ? 'Original score and effects' : 'Silent preview'}
           </p>
+          {duo && (
+            <button
+              className="plain"
+              onClick={() => {
+                play(false);
+                setSound(!sound);
+              }}
+            >
+              {sound ? 'Mute music and effects' : 'Enable music and effects'}
+            </button>
+          )}
+          {!sample && (
+            <p className="hint">The fox, bear and night camp are built in. Uploaded images override them.</p>
+          )}
           {!report.valid && (
             <p className="hint">Review pending requests or fix errors in Manifest to unlock My draft.</p>
           )}
@@ -223,7 +285,7 @@ export default function VideoStudio({ report, library, download }) {
             <>
               <p className="hint">
                 Save the render file beside package.json. It includes your private reference images. Drafts
-                use static characters, camera movement and captions. Props, video clips and audio are
+                animate built-in characters and use still images for uploads. Props, video clips and audio are
                 excluded.
               </p>
               <button
@@ -243,8 +305,12 @@ export default function VideoStudio({ report, library, download }) {
               </button>
             </>
           )}
-          <code className="block text-sm text-lime-200">npm run render{sample ? '' : ' -- render.json'}</code>
-          <p className="hint">Output · out/{sample ? 'Jugnu' : 'draft'}.mp4 · 1080 × 1920 · 30 fps</p>
+          <code className="block text-sm text-lime-200">
+            npm run render{duo ? ' -- --taali' : sample ? '' : ' -- render.json'}
+          </code>
+          <p className="hint">
+            Output · out/{duo ? 'Taali' : sample ? 'Jugnu' : 'draft'}.mp4 · 1080 × 1920 · 30 fps
+          </p>
         </section>
       </div>
     </div>

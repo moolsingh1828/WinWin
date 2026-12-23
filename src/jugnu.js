@@ -17,7 +17,11 @@ export const demo = {
     sfx_cues: [],
   })),
 };
-function fox(ctx, size, time, look, glow) {
+function fox(ctx, size, time, look, glow, pose = null) {
+  const bear = pose?.bear,
+    reach = pose?.reach || 0,
+    stride = pose?.stride || 0;
+
   const w = Math.ceil(470 * size),
     h = Math.ceil(510 * size);
   const img = ctx.createImageData(w, h),
@@ -59,35 +63,61 @@ function fox(ctx, size, time, look, glow) {
       }
     }
   }
-  const orange = 0xff7524,
-    cream = 0xffe7be,
+  const orange = bear ? 0x975131 : 0xff7524,
+    cream = bear ? 0xffbf79 : 0xffe7be,
     brown = 0x421932,
     ink = 0x160e21;
   const breath = sin(time * 3),
     lift = 4 * breath;
-  for (let i = 0; i <= 32; i++) {
-    let t = i / 32,
-      r = 24 + 21 * sin(t * PI) - 21 * t ** 8;
-    ball(
-      61 + 113 * sin(1.7 * t) + 14 * sin(3 * time) * t,
-      173 - 151 * t * t + 14 * sin(time * 3) * t,
-      -110 + i,
-      r,
-      r,
-      r,
-      i > 23 ? cream : orange,
-    );
-  }
+  if (!bear)
+    for (let i = 0; i <= 32; i++) {
+      let t = i / 32,
+        r = 24 + 21 * sin(t * PI) - 21 * t ** 8;
+      ball(
+        (pose ? -1 : 1) * (61 + 113 * sin(1.7 * t) + 14 * sin(3 * time) * t),
+        173 - 151 * t * t + 14 * sin(time * 3) * t,
+        -110 + i,
+        r,
+        r,
+        r,
+        i > 23 ? cream : orange,
+      );
+    }
   ball(0, 116 + lift, -10, 83, 111, 76, orange);
   ball(0, 126 + lift, 41, 57, 84, 32, cream);
   for (const side of [-1, 1]) {
-    ball(side * 72, 177, 0, 41, 51, 40, orange);
-    ball(side * 71, 209, 48, 38, 24, 42, brown);
-    ball(side * 49, 158 + lift, 65, 24, 58, 26, orange, side * 0.08);
-    ball(side * 45, 214, 79, 29, 23, 29, brown);
+    if (!pose) {
+      ball(side * 72, 177, 0, 41, 51, 40, orange);
+      ball(side * 71, 209, 48, 38, 24, 42, brown);
+      ball(side * 49, 158 + lift, 65, 24, 58, 26, orange, side * 0.08);
+      ball(side * 45, 214, 79, 29, 23, 29, brown);
+    } else {
+      const step = side * stride;
+      const up = pose.walk * max(0, side * cos(pose.phase)) * 29;
+      ball(side * 43 + step * 12, 183 - up / 2, 0, 34, 48, 37, orange, -0.25 * step);
+      ball(side * 46 + step * 26, 217 - up, 24, 34, 22, 41, brown);
+      const hand = side === (bear ? -1 : 1) ? reach : 0;
+      const sx = side * 61,
+        sy = 106 + lift;
+      const px = side * (79 + 69 * hand) - step * 21,
+        py = 176 - 126 * hand + lift * (1 - hand);
+      ball(
+        (sx + px) / 2,
+        (sy + py) / 2,
+        56,
+        22,
+        Math.hypot(px - sx, py - sy) / 2 + 12,
+        24,
+        orange,
+        -Math.atan2(px - sx, py - sy),
+      );
+      ball(px, py, 85, 25, 28, 24, brown);
+      ball(px - side * 17, py - 9, 86, 12, 14, 12, brown);
+      if (hand > 0.1) ball(px, py + 4, 108, 13 * hand, 12 * hand, 4, 0xe58268);
+    }
   }
-  ball(0, 75 + lift, 60, 93, 26, 36, 0x14a599, 0.02);
-  ball(-60, 105 + lift, 85, 22, 51, 16, 0x198d90, 0.45);
+  ball(0, 75 + lift, 60, 93, 26, 36, bear ? 0xca334b : 0x14a599, 0.02);
+  ball(-60, 105 + lift, 85, 22, 51, 16, bear ? 0x9b1638 : 0x198d90, 0.45);
   ball(-37, 84 + lift, 98, 21, 21, 20, 0xfab344, 0, 90);
   const tilt = 0.11 * sin(time * 1.8) + 0.15 * look;
   const nod = lift + 10 * Math.exp(-((time - 5.33) ** 2) * 22);
@@ -105,6 +135,12 @@ function fox(ctx, size, time, look, glow) {
     );
   }
   for (const side of [-1, 1]) {
+    if (bear) {
+      head(side * 103, -90, -35, 48, 48, 43, orange);
+      head(side * 103, -90, 1, 31, 31, 17, brown);
+      head(side * 103, -90, 13, 23, 23, 10, 0xcd7b63);
+      continue;
+    }
     const twitch = 0.08 * sin(time * 5 + side);
     for (let i = 0; i <= 20; i++) {
       let t = i / 20,
@@ -123,11 +159,12 @@ function fox(ctx, size, time, look, glow) {
     }
   }
   head(0, 0, 3, 139, 116, 98, orange);
-  for (let i = 0; i < 3; i++) head(-24 + i * 20, -103 + i * 4, 28 + i * 4, 17, 38, 23, orange, -0.65);
+  if (!bear)
+    for (let i = 0; i < 3; i++) head(-24 + i * 20, -103 + i * 4, 28 + i * 4, 17, 38, 23, orange, -0.65);
   const blink =
     1 - 0.94 * max(...[1.22, 3.4, 5.35, 7.15, 9.4].map((t) => Math.exp(-((time - t) ** 2) * 130)));
   for (const side of [-1, 1]) {
-    head(side * 65, 43, 46, 79, 49, 46, cream, -side * 0.29);
+    if (!bear) head(side * 65, 43, 46, 79, 49, 46, cream, -side * 0.29);
     const x = side * 53 + look * 9;
     head(x, -10, 84, 35, 43 * blink, 22, brown);
     if (blink > 0.48) {
@@ -142,7 +179,8 @@ function fox(ctx, size, time, look, glow) {
     head(x, -64 + 6 * sin(time * 3 + side), 83, 23, 6, 7, brown, side * (0.16 + glow * 0.15));
     head(side * 89, 35, 91, 19, 8, 4, 0xf59467, -side * 0.2);
   }
-  head(look * 16, 58, 98, 18, 11 + glow * 6, 8, brown);
+  if (bear) head(look * 16, 47, 80, 64, 39, 17, cream);
+  head(look * 16, 58, 98, 18, 11 + glow * 6 + (pose?.talk || 0) * 6, 8, brown);
   head(look * 16, 64, 105, 11, 5, 3, 0xff8084);
   for (const side of [-1, 1]) head(side * 19 + look * 16, 41, 100, 31, 21, 24, cream);
   head(look * 17, 25, 126, 21, 15, 15, ink, 0, 110);
@@ -312,12 +350,25 @@ export function positions(scene, layout) {
     ...layout[scene.i + '_' + id],
   }));
 }
-export function draftPainter(canvas, images, layout) {
+export const builtIn = ['bg_night_camp', 'char_bhalu_bhai', 'char_lomdi'];
+export function draftPainter(canvas, images, layout, create = () => document.createElement('canvas')) {
+  let woods, sprite;
   const g = canvas.getContext('2d');
   return (scene, frame) => {
     const scale = canvas.width / 540;
     g.setTransform(scale, 0, 0, scale, 0, 0);
-    const bg = images.get(scene.background);
+    let bg = images.get(scene.background);
+    if (!bg && scene.background === 'bg_night_camp') {
+      if (!woods) {
+        woods = create();
+        woods.width = canvas.width;
+        woods.height = canvas.height;
+        const layer = woods.getContext('2d');
+        layer.scale(scale, scale);
+        forest(layer);
+      }
+      bg = woods;
+    }
     g.fillStyle = '#121d32';
     g.fillRect(0, 0, 540, 960);
     if (bg) {
@@ -334,6 +385,26 @@ export function draftPainter(canvas, images, layout) {
     }
     for (const { id, x, y, size } of positions(scene, layout)) {
       const img = images.get(id);
+      if (!img && builtIn.includes(id)) {
+        const bear = id === 'char_bhalu_bhai',
+          z = size / 344,
+          time = frame / 30;
+        const art = fox(g, z * scale, time + (bear ? 0.66 : 0), x < 270 ? 0.5 : -0.5, 0, {
+          bear,
+          walk: 0,
+          phase: 0,
+        });
+        sprite ??= create();
+        sprite.width = art.width;
+        sprite.height = art.height;
+        sprite.getContext('2d').putImageData(art, 0, 0);
+        g.fillStyle = '#04112788';
+        g.beginPath();
+        g.ellipse(x, y + 230 * z, 108 * z, 16 * z, 0, 0, 2 * PI);
+        g.fill();
+        g.drawImage(sprite, x - 235 * z, y - 255 * z, 470 * z, 510 * z);
+        continue;
+      }
       if (!img) continue;
       const ratio = size / Math.max(img.width, img.height * 0.72);
       g.drawImage(
@@ -369,4 +440,180 @@ export function draftPainter(canvas, images, layout) {
     lines.slice(start, start + 3).forEach((l, i) => g.fillText(l, 270, 752 + i * 35, 460));
     g.shadowBlur = 0;
   };
+}
+
+// Two rigs share a world-space meeting point at the peak of the high five.
+export const taali = {
+  title: 'Taali',
+  asset_requests: [],
+  scenes: ['Jugnu ki light gayi!', 'Ek taali ho jaaye?', 'Ek… do… teen!', 'Arre! Poora jungle ON!'].map(
+    (explain_line, i) => ({
+      background: 'bg_night_camp',
+      characters: ['char_lomdi', 'char_bhalu_bhai'],
+      props: [],
+      sfx_cues: [],
+      explain_line,
+      durationFrames: [84, 72, 48, 96][i],
+    }),
+  ),
+};
+export function blocking(t) {
+  const walk = ease((t - 0.75) / 0.38) * (1 - ease((t - 3.25) / 0.38));
+  const phase = (t - 0.75) * PI * 2.15;
+  const reach = ease((t - 5.85) / 0.55) * (1 - ease((t - 6.56) / 0.48));
+  const burst = ease((t - 6.4) / 0.23);
+  const jump = sin(PI * clamp((t - 6.55) / 0.75)) * 47;
+  return { walk, phase, reach, burst, jump, arrival: clamp((t - 0.75) / 2.88) };
+}
+export function taaliPainter(canvas, create = () => document.createElement('canvas')) {
+  const g = canvas.getContext('2d'),
+    scale = canvas.width / 540,
+    bg = create(),
+    sprite = create();
+  bg.width = canvas.width;
+  bg.height = canvas.height;
+  const b = bg.getContext('2d');
+  b.scale(scale, scale);
+  forest(b);
+  const shots = timeline(taali);
+  return (t) => {
+    const { walk, phase, reach, burst, jump, arrival } = blocking(t);
+    const shot = shots.find((s) => t * 30 < s.end) || shots.at(-1);
+    const close = 1 - ease((t - 1.2) / 2.3);
+    const zoom = 1 + 0.49 * close + 0.22 * ease((t - 4.6) / 1.6) - 0.22 * ease((t - 6.4) / 0.92);
+    const center = 270 - 86 * close;
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    g.save();
+    g.translate(270, 493);
+    g.scale(zoom, zoom);
+    g.translate(-center, -493);
+    g.drawImage(bg, 0, 0, 540, 960);
+    g.fillStyle = 'rgba(3,4,40,' + 0.33 * (1 - burst) + ')';
+    g.fillRect(0, 0, 540, 960);
+    for (let i = 0; i < 99; i++) {
+      const x = ((i * 183.4) % 540) + sin(i + t) * 14,
+        y = ((i * 72.39) % 730) + 16 * cos(i + t * 2);
+      const light = ease((t - 6.4 - Math.hypot(x - 270, y - 530) * 0.002) / 0.27);
+      g.globalAlpha = (0.09 + light * 0.91) * (0.72 + sin(i + t * 5) * 0.28);
+      halo(g, x, y, 25 + (i % 7), '#ffac26ca');
+      dot(g, x, y, 1.4 + (i % 3), '#ffffa3');
+    }
+    g.globalAlpha = 1;
+    for (const bear of [false, true]) {
+      const z = 0.86,
+        side = bear ? -1 : 1;
+      const x = 270 - side * 148 * z + (bear ? 280 * (1 - arrival) : 0);
+      if (x > center + 270 / zoom + 190) continue;
+      const y = 492 - jump - (bear ? walk * 9 * Math.abs(cos(phase)) : 0);
+      g.fillStyle = '#050c21a0';
+      g.beginPath();
+      g.ellipse(x, 686, 110 - jump * 0.4, 19, 0, 0, 2 * PI);
+      g.fill();
+      const talk = shot.i === (bear ? 1 : 0) ? Math.abs(sin(t * 11)) : 0;
+      const img = fox(
+        g,
+        scale * z * zoom,
+        t + (bear ? 0.66 : 0),
+        side * (0.75 - 0.5 * burst),
+        0.2 + 0.4 * reach,
+        { bear, reach, walk: bear ? walk : 0, phase, stride: bear ? walk * sin(phase) : 0, talk },
+      );
+      sprite.width = img.width;
+      sprite.height = img.height;
+      sprite.getContext('2d').putImageData(img, 0, 0);
+      g.drawImage(sprite, x - 235 * z, y - 255 * z, 470 * z, 510 * z);
+    }
+    const fly = ease((t - 6.4) / 1.9);
+    const x = 270 + fly * 78 * sin(4 * t),
+      y = 535 - 246 * fly + sin(5 * t) * 8;
+    const power = 1 - ease((t - 0.32) / 0.61) + burst;
+    if (power > 0) {
+      halo(g, x, y, 100 * power, '#ffbf33cf');
+      halo(g, x, y, 39 * power, '#fffb82');
+    }
+    for (const s of [-1, 1]) {
+      g.fillStyle = '#fefde4cc';
+      g.beginPath();
+      g.ellipse(x + s * 11, y - 9, 5, 12, s * (0.81 + power * 0.52 * sin(t * 39)), 0, PI * 2);
+      g.fill();
+    }
+    dot(g, x, y, 9, power > 0.3 ? '#ffffb4' : '#615580');
+    for (let i = 0; i < 33; i++) {
+      const a = i * 2.4,
+        r = (180 + (i % 7) * 39) * ease((t - 6.4) / 1.48);
+      g.globalAlpha = burst * (1 - ease((t - 7) / 0.95));
+      const u = 270 + r * cos(a),
+        v = 535 + r * sin(a);
+      halo(g, u, v, 22, '#ffa837aa');
+      dot(g, u, v, 3, '#fff9a5');
+    }
+    g.restore();
+    g.fillStyle = 'rgba(255,236,167,' + 0.63 * Math.exp(-((t - 6.45) ** 2) * 95) + ')';
+    g.fillRect(0, 0, 540, 960);
+    const line =
+      shot.i === 2
+        ? ['Ek…', 'Ek… do…', 'Ek… do… TEEN!'][min(2, Math.floor((t - 5.2 + 0.0001) / 0.6))]
+        : shot.explain_line;
+    g.textAlign = 'center';
+    g.font = 'bold 30px sans-serif';
+    g.shadowColor = 'black';
+    g.shadowBlur = 7 * scale;
+    g.fillStyle = burst ? '#ffe692' : '#fff6de';
+    g.fillText(line, 270, 794, 455);
+    g.shadowBlur = 0;
+    g.fillStyle = 'rgba(4,8,25,' + (1 - min(ease(t * 4), ease((10 - t) * 2))) + ')';
+    g.fillRect(0, 0, 540, 960);
+  };
+}
+
+// Shared 48 kHz mono score for the preview and FFmpeg.
+export function taaliScore() {
+  const hz = 48000,
+    pcm = new Float32Array(hz * 10);
+  function note(start, freq, length, gain, kind = 'bell') {
+    const first = Math.round(start * hz);
+    let seed = first + 1,
+      last = 0;
+    for (let j = 0; j < length * hz && first + j < pcm.length; j++) {
+      const t = j / hz,
+        p = t / length,
+        w = 2 * PI * freq * t;
+      seed = (1664525 * seed + 1013904223) >>> 0;
+      const noise = seed / 2147483648 - 1;
+      const env = min(1, t * 220) * Math.exp(-4 * p) * (1 - p);
+      let v;
+      if (kind === 'hit') v = (noise - last) * 0.65 + 0.4 * sin(w) * Math.exp(-t * 100);
+      else if (kind === 'step') v = sin(w * (1 - 0.36 * p)) + 0.07 * noise;
+      else if (kind === 'pad') v = (sin(w) + sin(w * 1.003) * 0.42) * sin(PI * p) ** 2;
+      else v = sin(w) + 0.32 * sin(w * 2.002) + 0.16 * sin(3.01 * w) * Math.exp(-t * 8);
+      pcm[first + j] += gain * v * (kind === 'pad' ? 1 : env);
+      last = noise;
+    }
+  }
+  for (const [start, freq] of [
+    [0, 196],
+    [1.6, 146.83],
+    [3.2, 164.81],
+    [4.8, 146.83],
+    [6.4, 196],
+    [7.9, 261.63],
+  ]) {
+    note(start, freq, 2.1, 0.052, 'pad');
+    note(start, freq * 1.5, 2.1, 0.033, 'pad');
+  }
+  for (const [i, f] of [
+    784, 587.33, 493.88, 392, 0, 329.63, 0, 293.66, 392, 493.88, 587.33, 0, 493.88,
+  ].entries())
+    if (f) note(0.06 + i * 0.39, f, 1.1, 0.12);
+  for (let j = 0; j < 6; j++) note(1.1 + j * 0.46, 118 - j * 3, 0.16, 0.145, 'step');
+  for (let j = 0; j < 3; j++) note(5.2 + j * 0.6, [392, 493.88, 587.33][j], 0.58, 0.2);
+  for (let j = 0; j < 3; j++) note(6.4 + j * 0.013, 900, 0.155, 0.44 / (1 + j), 'hit');
+  for (const [i, f] of [
+    523.25, 659.25, 784, 1046.5, 1318.51, 1568, 1318.51, 1046.5, 784, 659.25, 784, 1046.5,
+  ].entries()) {
+    note(6.45 + i * 0.18, f, 1.54, 0.137);
+    note(6.77 + i * 0.18, f, 1.3, 0.036);
+  }
+  for (let i = 0; i < pcm.length; i++) pcm[i] = Math.tanh(pcm[i] * 1.45) * min(1, (pcm.length - i) / 12000);
+  return pcm;
 }
