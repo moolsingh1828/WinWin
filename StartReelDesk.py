@@ -16,6 +16,7 @@ HOST = "%s:%d" % ADDRESS
 URL = "http://" + HOST
 BUSY = Lock()
 FILES = {"/": ("ReelDesk.html", "text/html; charset=utf-8"),
+         "/figure.webp": ("figure.webp", "image/webp"),
          "/portrait.webp": ("portrait.webp", "image/webp")}
 
 
@@ -32,14 +33,19 @@ def check(raw):
     if type(raw) is not dict:
         raise ValueError()
     enums = {"mood": ("Joy", "Wonder", "Concern", "Calm"),
-             "cut": ("Sweep", "Buns", "Bob"), "accessory": ("Headphones", "None"),
+             "cut": ("Sweep", "Buns", "Bob"), "accessory": ("Headphones", "Glasses", "None"),
              "lighting": ("Sunset", "Cozy"), "quality": ("Draft", "Fine")}
+    defaults = {"framing": "Portrait", "age": "Youth", "build": "Regular",
+                "outfit": "Hoodie", "trousers": "303552", "trim": "F5AC49"}
+    enums.update(framing=("Portrait", "Full body"), age=("Child","Youth","Adult","Elder"),
+                 build=("Slim","Regular","Broad"), outfit=("Hoodie","Varsity","Turtleneck"))
+    raw = {**defaults, **raw}
     out = {}
     for name, values in enums.items():
         if raw.get(name) not in values:
             raise ValueError()
         out[name] = raw[name]
-    for name in ("skin", "hair", "coat", "iris"):
+    for name in ("skin", "hair", "coat", "iris", "trousers", "trim"):
         if not re.fullmatch("[A-Fa-f0-9]{6}", raw.get(name, "")):
             raise ValueError()
         out[name] = raw[name]
@@ -50,15 +56,16 @@ def check(raw):
     return out
 
 
-def render(executable, settings):
+def render(executable, settings, editable=False):
     with TemporaryDirectory() as tmp:
-        cfg, png = Path(tmp) / "settings.json", Path(tmp) / "still.png"
+        cfg = Path(tmp) / "settings.json"
+        target = Path(tmp) / ("character.blend" if editable else "still.png")
         cfg.write_text(json.dumps(settings), encoding="utf8")
         subprocess.run([executable, "--background", "--factory-startup", "-t",
                         str(min(os.cpu_count() or 2, 8)), "--python-exit-code", "1",
-                        "-P", str(ROOT / "portrait.py"), "--", str(cfg), str(png)],
+                        "-P", str(ROOT / "portrait.py"), "--", str(cfg), str(target)],
                        check=True, timeout=900, cwd=tmp)
-        return png.read_bytes()
+        return target.read_bytes()
 
 
 class Editor(BaseHTTPRequestHandler):
@@ -81,7 +88,7 @@ class Editor(BaseHTTPRequestHandler):
         self.reply(200, (ROOT / path).read_bytes(), mime)
 
     def do_POST(self):
-        if self.path != "/still" or self.headers.get("Host") != HOST or self.headers.get("Origin") != URL:
+        if self.path not in ("/still", "/model") or self.headers.get("Host") != HOST or self.headers.get("Origin") != URL:
             return self.reply(403, "Open the studio at " + URL)
         try:
             size = int(self.headers.get("Content-Length", 0))
@@ -96,12 +103,12 @@ class Editor(BaseHTTPRequestHandler):
         if not BUSY.acquire(False):
             return self.reply(409, "Another still is rendering. Try again after it finishes.")
         try:
-            data = render(exe, settings)
+            data = render(exe, settings, editable=self.path == "/model")
         except (subprocess.SubprocessError, OSError):
             return self.reply(500, "Blender could not render. Check the launcher window for details.")
         finally:
             BUSY.release()
-        self.reply(200, data, "image/png")
+        self.reply(200, data, "application/octet-stream" if self.path == "/model" else "image/png")
 
 
 if __name__ == "__main__":

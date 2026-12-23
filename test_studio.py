@@ -22,8 +22,8 @@ class Studio(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def request(self, origin=app.URL, **changes):
-        return urlopen(Request(self.url + '/still', data=json.dumps({**BASE, **changes}).encode(),
+    def request(self, origin=app.URL, path='/still', **changes):
+        return urlopen(Request(self.url + path, data=json.dumps({**BASE, **changes}).encode(),
                                headers={'Content-Type':'application/json', 'Host':app.HOST, 'Origin':origin}))
 
     def test_limits(self):
@@ -32,6 +32,24 @@ class Studio(unittest.TestCase):
                 app.check({**BASE, **issue})
         self.assertEqual(app.check(dict(BASE, samples=999))['samples'],10)
 
+    def test_character_options(self):
+        legacy = app.check(BASE)
+        self.assertEqual(legacy['framing'], 'Portrait')
+        for age in ('Child','Youth','Adult','Elder'):
+            scene = app.check(dict(BASE, framing='Full body', age=age, build='Slim',
+                                   outfit='Varsity', accessory='Glasses'))
+            self.assertEqual(scene['age'], age)
+        for key in ('framing','age','build','outfit','trim','trousers'):
+            with self.assertRaises(ValueError):
+                app.check({**BASE, key:'invalid'})
+
+    def test_model(self):
+        with patch.object(app,'blender',return_value='blender'), patch.object(app,'render',return_value=b'MODEL') as job:
+            with self.request(path='/model',framing='Full body') as response:
+                self.assertEqual(response.headers['Content-Type'],'application/octet-stream')
+                self.assertEqual(response.read(),b'MODEL')
+            self.assertTrue(job.call_args.kwargs['editable'])
+
     def test_origin(self):
         with self.assertRaises(HTTPError) as err:
             self.request(origin='https://example.org')
@@ -39,16 +57,24 @@ class Studio(unittest.TestCase):
 
     def test_still(self):
         with patch.object(app,'blender',return_value='blender'), patch.object(app,'render',return_value=b'PNG'):
-            with self.request() as response:
+            with self.request(framing='Full body',age='Elder',outfit='Turtleneck') as response:
                 self.assertEqual(response.headers['Content-Type'],'image/png')
                 self.assertEqual(response.read(),b'PNG')
 
     @unittest.skipUnless(__import__('os').getenv('REELDESK_INTEGRATION')=='1', 'optional real CPU render')
     def test_blender(self):
-        with self.request() as response:
+        with self.request(framing='Full body',age='Elder',outfit='Turtleneck') as response:
             png=response.read()
             self.assertTrue(png.startswith(b'\x89PNG'))
             self.assertEqual(int.from_bytes(png[16:20],'big'),320)
+
+
+    @unittest.skipUnless(__import__('os').getenv('REELDESK_INTEGRATION')=='1', 'optional Blender export')
+    def test_export(self):
+        with self.request(path='/model',framing='Full body',age='Child',build='Broad') as response:
+            data=response.read()
+            self.assertGreater(len(data),10000)
+            self.assertTrue(data.startswith((b'BLENDER',b'\x28\xb5\x2f\xfd',b'\x1f\x8b')))
 
 
 if __name__ == '__main__':

@@ -11,8 +11,9 @@
 #progress{font-size:13px;color:#f4c9a5}input[type=range]{padding:0;accent-color:#ffc18e}
 @media(max-width:960px){.studio3{grid-template-columns:1fr 1fr}.stage3{position:static}.studio3 article:last-child{grid-column:1/-1}}
 @media(max-width:660px){.studio3{grid-template-columns:1fr}.stage3{grid-row:1}}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.pair label{margin:5px 0}.pair select{padding:9px 4px}.swatches{grid-template-columns:repeat(3,1fr)}.swatches label{margin:4px 0}.studio3 button{margin-bottom:6px}
 </style>
-<header><strong><b>◩</b> ReelDesk <small style="color:#ffbc95">0.5</small></strong><span class=push id=saveState>Opening…</span><button onclick="download('ReelDesk-backup.json',db)">Back up</button><button onclick="el('restore').click()">Restore</button><input hidden type=file id=restore accept=".json"></header>
+<header><strong><b>◩</b> ReelDesk <small style="color:#ffbc95">0.6</small></strong><span class=push id=saveState>Opening…</span><button onclick="download('ReelDesk-backup.json',db)">Back up</button><button onclick="el('restore').click()">Restore</button><input hidden type=file id=restore accept=".json"></header>
 <main><nav id=nav></nav><div id=view></div></main><dialog id=modal></dialog>
 <script>
 const el=id=>document.getElementById(id), esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;'),colors=['#ffc88b','#93d6c4','#c6b4ff','#ffaba0','#acd6fa']
@@ -69,80 +70,131 @@ function emptyLibrary(k){
  let cast=k==='cast'
  return `<article class="panel welcome"><div><small>GET STARTED &nbsp; / &nbsp; ${cast?'01':'02'}</small><h1>${cast?'Who’s in your story?':'Where does it take place?'}</h1><p>${cast?'Start with a name. Add artwork, expressions and a voice whenever you’re ready.':'Name a setting and optionally upload a portrait background. Reuse it across episodes.'}</p><button class=primary onclick="asset('${k}',-1)">+ Add ${cast?'character':'background'}</button></div><div class=stack aria-hidden=true><b>+</b></div></article><div class=grid>${['Characters & voices','Backgrounds','Episode editor'].map((name,j)=>`<button class=step onclick="show(${[1,2,0][j]})"><small>0${j+1} &nbsp; / &nbsp; ${[db.cast.length+' profiles',db.sets.length+' settings','Write dialogue'][j]}</small><h3>${name} ↗</h3></button>`).join('')}</div>`
 }
-const baseLook={mood:'Joy',cut:'Sweep',accessory:'Headphones',lighting:'Sunset',quality:'Draft',skin:'CF8050',hair:'492337',iris:'487F75',coat:'147E84',yaw:14}
+const baseLook={framing:'Portrait',age:'Youth',build:'Regular',outfit:'Hoodie',trousers:'303552',trim:'F5AC49',mood:'Joy',cut:'Sweep',accessory:'Headphones',lighting:'Sunset',quality:'Draft',skin:'CF8050',hair:'492337',iris:'487F75',coat:'147E84',yaw:14}
 const artDirection='Original stylized 3D feature animation. Rounded, readable silhouettes, expressive proportions and soft organic surfaces. Large glossy eyes with crisp catchlights, mobile brows and sculpted hair clumps. Warm cinematic key, soft bounced light, golden rim, shallow depth of field, tactile satin and matte materials. Avoid photorealism and flat illustration.'
 let castKey='',rendering=false
+const studioDefaults={...baseLook,framing:'Full body',outfit:'Varsity'}
+const designColors=['skin','coat','iris','hair','trousers','trim']
+function settingsFor(target){
+ return target.design?{...baseLook,...target.design}:{...studioDefaults}
+}
+function currentImageKey(target){return settingsFor(target).framing==='Full body'?'figure':'portrait'}
+function checkedStyle(input,form){
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error()
+ const value={...baseLook}
+ for(let name of Object.keys(baseLook)){
+ if(!(name in input))continue
+ let part=input[name]
+ if(name==='yaw'){if(!Number.isInteger(part)||Math.abs(part)>32)throw Error()}
+ else if(designColors.includes(name)){if(typeof part!=='string'||!/^[0-9a-f]{6}$/i.test(part))throw Error()}
+ else if(!Array.from(form.elements.namedItem(name).options).some(o=>o.value===part))throw Error()
+ value[name]=part
+ }
+ if(!('coat' in input&&'hair' in input&&'mood' in input))throw Error()
+ return value
+}
+async function importStyle(input){
+ let file=input.files[0],target=designTarget(),form=el('designer')
+ if(!file)return
+ input.value=''
+ try{
+ if(file.size>64000)throw Error()
+ let value=checkedStyle(JSON.parse(await file.text()).settings,form)
+ if(form!==el('designer')||!confirm('Replace the current design settings? Saved images will remain available.'))return
+ target.design=value;save();designPanel()
+ }catch{alert('Select a valid ReelDesk style JSON file.')}
+}
 function designTarget(){return db.cast.find(a=>a.id===castKey)||db}
 function readDesign(){
  let f=el('designer'),values=Object.fromEntries(new FormData(f))
- for(let k of ['skin','coat','iris','hair'])values[k]=values[k].slice(1).toUpperCase()
+ for(let k of designColors)values[k]=values[k].slice(1).toUpperCase()
  values.yaw=Number(values.yaw)
  return values
 }
 function saveDesign(){
  let target=designTarget()
+ let old=settingsFor(target).framing
  target.design=readDesign()
+ if(old!==target.design.framing){save();designPanel();return}
  el('degrees').textContent=target.design.yaw+'°'
  el('resultLabel').textContent='Settings saved · Render to update the still'
  save()
 }
 function designPanel(){
- let target=designTarget(),v={...baseLook,...target.design}
+ let target=designTarget(),v=settingsFor(target),slot=currentImageKey(target),full=slot==='figure'
+ let photo=target[slot],previous=target[full?'lastFigureDesign':'lastDesign']
+ let matches=previous&&Object.keys(baseLook).every(k=>(previous[k]??baseLook[k])===v[k])
  const opt=(name,title,list)=>`<label>${title}<select name="${name}">${list.map(value=>`<option ${v[name]===value?'selected':''}>${value}</option>`).join('')}</select></label>`
  const color=(name,title)=>`<label>${title}<input name="${name}" type=color value="#${esc(v[name])}"></label>`
- let stored=typeof target.portrait==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(target.portrait)
+ let stored=typeof photo==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(photo)
  el('view').innerHTML=`<div class="row heading"><div><small>ART DIRECTION &nbsp; / &nbsp; STILL IMAGE</small><h1>3D character studio</h1></div><button class=push onclick="show(1)">Manage cast ↗</button></div>
  <div class=studio3>
  <article class=panel><h3>Character</h3>
  <label>Save settings to<select onchange="castKey=this.value;designPanel()"><option value="">Studio sample</option>${db.cast.map(a=>`<option value="${esc(a.id)}" ${a===target?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
  <form id=designer onchange="saveDesign()" onsubmit="return false">
  <fieldset id=controls>
+ <div class=pair>
+ ${opt('framing','Framing',['Portrait','Full body'])}
+ ${opt('age','Proportions',['Child','Youth','Adult','Elder'])}
+ ${opt('build','Build',['Slim','Regular','Broad'])}
+ ${opt('outfit','Outfit',['Hoodie','Varsity','Turtleneck'])}
+ </div>
  <h3>Shape & expression</h3>
  ${opt('cut','Hair silhouette',['Sweep','Buns','Bob'])}
- ${opt('accessory','Accessory',['Headphones','None'])}
+ ${opt('accessory','Accessory',['Headphones','Glasses','None'])}
  ${opt('mood','Expression',['Joy','Wonder','Calm','Concern'])}
  <h3>Materials</h3>
- <div class=swatches>${color('skin','Skin')}${color('hair','Hair')}${color('iris','Iris')}${color('coat','Hoodie')}</div>
+ <div class=swatches>${color('skin','Skin')}${color('hair','Hair')}${color('iris','Iris')}${color('coat','Top')}${color('trousers','Pants')}${color('trim','Trim')}</div>
  ${opt('lighting','Light rig',['Sunset','Cozy'])}
  <label>Camera angle · <span id=degrees>${esc(v.yaw)}°</span><input type=range name=yaw min=-32 max=32 value="${esc(v.yaw)}" oninput="el('degrees').textContent=this.value+'°'"></label>
  ${opt('quality','CPU quality',['Draft','Fine'])}
  </fieldset></form></article>
- <article class="stage3 panel"><div class=row><small>BLENDER CYCLES</small><small class=push>4 : 5 &nbsp; / &nbsp; PORTRAIT</small></div>
- <img id=still alt="3D character portrait" src="${stored?target.portrait:'portrait.webp'}">
- <div class=row><small id=resultLabel>${stored?'Last rendered portrait':'Reference still · Render for your settings'}</small><button class=push onclick="downloadStill()">Save image</button></div></article>
- <article class=panel><h3>Still render</h3><p>Generate one portrait with local CPU lighting. Draft is 320 × 400. Fine is 640 × 800.</p>
+ <article class="stage3 panel"><div class=row><small>BLENDER CYCLES</small><small class=push>4 : 5 &nbsp; / &nbsp; ${full?'FULL BODY':'PORTRAIT'}</small></div>
+ <img id=still alt="3D character portrait" src="${stored?photo:full?'figure.webp':'portrait.webp'}">
+ <div class=row><small id=resultLabel>${stored?(matches?'Rendered with these settings':'Previous render · Settings changed'):'Example only · Render to see your settings'}</small><button class=push onclick="downloadStill()">Save image</button></div></article>
+ <article class=panel><h3>Still render</h3><p>Generate one still on your CPU. Each profile keeps its latest portrait and full-body image separately. Draft is 320 × 400. Fine is 640 × 800.</p>
  <button id=renderBtn class=primary onclick="newStill()" ${rendering?'disabled':''}>${rendering?'Rendering…':'Render still'}</button>
  <p role=status id=progress>${location.protocol==='file:'?'For custom renders, start StartReelDesk.py and use the local studio.':'Requires Blender on this computer. The reference image works without it.'}</p>
  ${target!==db&&stored?`<button onclick="applyPortrait()">Use as master image</button><p><small>This replaces the current master after confirmation. Expression images still take priority.</small></p>`:''}
+ <hr><h3>Editable character</h3>
+ <button onclick="newStill(true)">Download Blender model</button>
+ <p><small>Uses current settings. No image render required.</small></p>
  <hr><h3>Style brief</h3><p>${artDirection}</p>
  <button onclick="download('ArtDirection.json',{brief:artDirection,settings:readDesign()})">Export style JSON</button>
- <p><small>This is a customizable bust. Imported drawings stay unchanged. Episodes use a separate storyboard preview.</small></p></article>
+ <button onclick="el('styleFile').click()">Import style</button><input type=file hidden id=styleFile accept=".json" onchange="importStyle(this)">
+ <p><small>Age presets adjust body proportions. The editable model contains static parts, lights and a camera. Imported drawings stay unchanged.</small></p></article>
  </div>`
 }
 function applyPortrait(){
  let target=designTarget()
- if(target!==db&&target.portrait&&confirm('Use the last rendered still as this character’s master? Back up first if you need the old artwork.')){
- target.img=target.portrait;save();el('progress').textContent='Master updated. Completed episode snapshots are unchanged.'
+ let photo=target[currentImageKey(target)];if(target!==db&&photo&&confirm('Use the last rendered still as this character’s master? Back up first if you need the old artwork.')){
+ target.img=photo;save();el('progress').textContent='Master updated. Completed episode snapshots are unchanged.'
  }
 }
 function downloadStill(){
  const link=document.createElement('a');link.href=el('still').src;link.download=link.href.startsWith('data:')?'Portrait.png':'Reference.webp';link.click()
 }
-async function newStill(){
+async function newStill(editable=false){
  if(rendering)return
  if(location.protocol==='file:'){el('progress').textContent='Run StartReelDesk.py first, then use the browser window it opens.';return}
  let target=designTarget(),values=readDesign()
  target.design=values;save();rendering=true
- el('progress').textContent='Rendering locally. Fine quality can take several minutes. Keep this tab open.'
+ el('progress').textContent=editable?'Building editable scene…':'Rendering locally. Fine quality can take several minutes. Keep this tab open.'
  document.querySelectorAll('header, main').forEach(n=>n.inert=true)
- el('renderBtn').textContent='Rendering…'
+ el('renderBtn').textContent=editable?'Preparing model…':'Rendering…'
  let result
  try{
- let response=await fetch('/still',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)})
+ let response=await fetch(editable?'/model':'/still',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)})
  if(!response.ok)throw Error((await response.text()).slice(0,300))
+ if(editable){
+ if(response.headers.get('content-type')!=='application/octet-stream')throw Error('Use the updated Python launcher.')
+ download('ReelDesk-character.blend',await response.blob())
+ result='Editable Blender scene prepared.';return
+ }
  if(response.headers.get('content-type')!=='image/png')throw Error('Start the ReelDesk launcher to enable Blender.')
- target.portrait=await fileData(await response.blob())
- target.lastDesign=values;save();result='Portrait ready. Saved locally with this profile.'
+ let slot=currentImageKey(target)
+ target[slot]=await fileData(await response.blob())
+ target[slot==='figure'?'lastFigureDesign':'lastDesign']=values;save();result='Still ready. Saved locally with this profile.'
  }catch(error){result=error.message}
  finally{document.querySelectorAll('header, main').forEach(n=>n.inert=false);rendering=false;designPanel();el('progress').textContent=result}
 }

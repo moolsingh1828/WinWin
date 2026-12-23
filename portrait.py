@@ -85,16 +85,93 @@ for v in head.data.vertices:
     z=v.co.z
     v.co.x*=1+min(z,0)*.19
     if z<0: v.co.y+=z*.16
-ball('Neck',(0,0,1.84),(.36,.36,.62),skin)
-ball('Jacket',(0,.08,.57),(.99,.64,1.05),cloth)
-ball('Hood',(0,.22,1.49),(1.02,.7,.51),cloth)
+# Build the outfit and limbs in a shared coordinate system anchored at the neck.
+age = p.get('age', 'Youth')
+full = p.get('framing') == 'Full body'
+outfit = p.get('outfit', 'Hoodie')
+height, breadth = {'Child': (.78, .86), 'Youth': (1, 1), 'Adult': (1.36, 1.12),
+                   'Elder': (1.24, 1.08)}[age]
+breadth *= {'Slim': .87, 'Regular': 1, 'Broad': 1.18}[p.get('build', 'Regular')]
+denim = material('Twill', p.get('trousers', '303552'), .72)
+trim = material('Sneaker trim', p.get('trim', 'F5AC49'), .41)
+before = set(scene.objects)
+
+def form(name, rows, mat):
+    """Smooth a stack of elliptical cross sections, ordered from bottom to top."""
+    verts, faces, n = [], [], 24
+    for x, y, z, w, d in rows:
+        for i in range(n):
+            a = 2 * pi * i / n
+            verts.append((x + w*cos(a), y + d*sin(a), z))
+    for j in range(len(rows)-1):
+        for i in range(n):
+            l, r = j*n+i, j*n+(i+1)%n
+            faces.append((l, r, r+n, l+n))
+    faces.extend([tuple(reversed(range(n))), tuple(range(len(verts)-n,len(verts)))])
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    sub = obj.modifiers.new('Soft bevels','SUBSURF')
+    sub.render_levels = 2
+    sub.levels = 1
+
+form('Sweater', [(0,0,-.57,.82,.53),(0,0,-.49,.94,.6),(0,0,-.28,.99,.65),
+                 (0,0,.25,.9,.61),(0,0,1.17,.99,.61),(0,0,1.53,.81,.48),
+                 (0,0,1.72,.39,.38)], cloth)
+form('Waist ribbing',[(0,0,z,.89,.58) for z in (-.62,-.61,-.45,-.44)],cloth)
+ball('Hips',(0,0,-.61),(.84,.51,.38),denim)
+if outfit == 'Hoodie':
+    ball('Hood',(0,.22,1.49),(1.02,.7,.51),cloth)
+elif outfit == 'Varsity':
+    line('Placket',[(0,-.57,-.54),(0,-.633,-.12),(0,-.61,.84),(0,-.49,1.44)],.049,cream)
+    for z in (-.23,.16,.55,.94):
+        ball('Snap',(.003,-.662,z),(.052,.034,.052),brass)
+    ball('Badge',(-.49,-.504,.93),(.175,.055,.194),trim,(0,0,-.26))
+    ball('Badge center',(-.49,-.551,.93),(.099,.021,.11),cream,(0,0,-.26))
+else:
+    ball('Turtleneck',(0,0,1.61),(.54,.48,.25),cloth)
+
 for s in (-1,1):
-    ball('Sleeve',(.86*s,.02,.68),(.43,.5,.79),cloth,(0,-s*.23,0))
-    ball('Folded collar',(.44*s,-.29,1.39),(.63,.39,.29),cloth,(0,-s*.41,0))
-    line('Seam',[(.09*s,-.62,1.24),(.51*s,-.664,1.41),(.87*s,-.48,1.61)],.018,gold)
-    ball('Eyelet',(.32*s,-.673,1.34),(.08,.033,.08),brass)
-    line('Drawstring',[(.32*s,-.708,1.34),(.30*s,-.74,1.12),(.33*s,-.67,.81+s*.08)],.029,cream)
-    ball('Cord end',(.33*s,-.67,.8+s*.08),(.044,.042,.09),brass)
+    def side(name,rows,mat):
+        form(name,[(s*x,y,z,w,d) for x,y,z,w,d in rows],mat)
+    side('Sleeve',[(1.29,-.09,-.63,.20,.21),(1.3,-.07,-.49,.26,.25),
+                   (1.25,.025,.29,.29,.28),(1.11,0,.99,.33,.36),
+                   (.92,.01,1.36,.34,.35),(.68,0,1.49,.18,.22)],
+         cream if outfit=='Varsity' else cloth)
+    side('Cuff',[(1.29,-.08,z,.226,.223) for z in (-.69,-.675,-.51,-.50)],cloth)
+    ball('Hand',(s*1.29,-.09,-.855),(.199,.205,.301),skin)
+    ball('Thumb',(s*1.19,-.24,-.82),(.092,.116,.17),skin,(.25,.29*s,0))
+    if outfit == 'Hoodie':
+        ball('Folded collar',(.44*s,-.29,1.39),(.63,.39,.29),cloth,(0,-s*.41,0))
+        line('Seam',[(.09*s,-.62,1.24),(.51*s,-.664,1.41),(.87*s,-.48,1.61)],.018,trim)
+        ball('Eyelet',(.32*s,-.673,1.34),(.08,.033,.08),brass)
+        line('Drawstring',[(.32*s,-.708,1.34),(.30*s,-.74,1.12),(.33*s,-.67,.81+s*.08)],.029,cream)
+        ball('Cord end',(.33*s,-.67,.8+s*.08),(.044,.042,.09),brass)
+    elif outfit == 'Varsity':
+        ball('Collar',(.269*s,-.36,1.495),(.36,.19,.122),cream,(0,-s*.58,0))
+    side('Trouser leg',[(.54,0,-3.04,.246,.249),(.54,0,-2.91,.28,.26),
+                         (.505,-.04,-1.93,.311,.317),(.48,0,-1.69,.344,.39),
+                         (.43,0,-.88,.399,.451),(.417,0,-.51,.391,.40)],denim)
+    ball('Trainer',(s*.555,-.175,-3.092),(.358,.549,.268),cloth,(0,0,.155*s))
+    ball('Toe cap',(s*.596,-.505,-3.133),(.331,.308,.173),trim)
+    ball('Sole',(s*.561,-.207,-3.276),(.381,.63,.116),cream,(0,0,.155*s))
+    for i in range(3):
+        ball('Laces',(s*(.56+.012*i),-.29-.081*i,-2.845-.037*i),(.16,.043,.035),cream)
+
+root=bpy.data.objects.new('Body proportions',None)
+scene.collection.objects.link(root)
+for obj in set(scene.objects)-before-{root}:
+    obj.parent=root
+root.scale=(breadth,1,height)
+root.location.z=1.73*(1-height)
+floor=1.73-5.11*height
+ball('Neck',(0,0,1.84),(.36,.36,.62),skin)
+for s in (-1,1):
     ball('Ear',(s*.995,-.01,2.81),(.235,.17,.316),skin)
     ball('Ear inner',(s*1.06,-.157,2.81),(.104,.038,.169),rose)
     x=.405*s
@@ -134,6 +211,18 @@ if p.get('accessory','Headphones')=='Headphones':
         ball('Ear pad',(s*1.134,-.031,2.87),(.164,.411,.451),ink)
         ball('Cup',(s*1.264,-.032,2.87),(.168,.36,.403),gold)
         ball('Badge',(s*1.399,-.032,2.87),(.054,.23,.257),cream)
+if age=='Elder':
+    for side in (-1,1):
+        ball('Silver temple',(side*.944,-.322,3.254),(.103,.215,.317),cream,(0,side*.18,0))
+        line('Smile crease',[(side*.726,-.621,2.942,.1),(side*.785,-.568,2.91,.8),
+                              (side*.812,-.53,2.901,.1)], .012,rose)
+if p.get('accessory')=='Glasses':
+    for side in (-1,1):
+        ring=[(.411*side+.349*cos(k*pi/16),-1.085,3.004+.345*sin(k*pi/16)) for k in range(33)]
+        line('Round frames',ring,.027,brass)
+        line('Temple arm',[(.757*side,-1.085,3.065),(1.03*side,-.53,3.1),(1.074*side,0,3.06)],.026,brass)
+    line('Bridge',[(-.083,-1.086,3.042),(0,-1.104,3.092),(.083,-1.086,3.042)],.026,brass)
+
 def aim(obj,target):
     obj.rotation_euler=(Vector(target)-obj.location).to_track_quat('-Z','Y').to_euler()
 def light(name,pos,color,energy,size):
@@ -155,6 +244,10 @@ ball('Backdrop',(0,6,3),(18,.5,13),wall)
 bulb=material('Practical','FFBB57',glow=6)
 for i in range(23):
     ball('Lantern',((i%2*2-1)*(1.43+(i*47%19)/7),3.4+i%3*.41,.3+(i*37%52)/8),(.052+.034*(i%4),)*3,bulb)
+if full:
+    bpy.ops.mesh.primitive_plane_add(size=60,location=(0,0,floor))
+    bpy.context.object.data.materials.append(wall)
+    light('Low fill',(-2,-4,floor+1.3),(.73,.83,1),190,4)
 yaw=math.radians(p.get('yaw',14))
 bpy.ops.object.camera_add(location=(sin(yaw)*10,-cos(yaw)*10,3.19))
 scene.camera=cam=bpy.context.object
@@ -163,4 +256,15 @@ cam.data.lens=77
 cam.data.dof.use_dof=True
 cam.data.dof.focus_distance=9.05
 cam.data.dof.aperture_fstop=.42
-bpy.ops.render.render(write_still=True)
+if full:
+    mid=(4.63+floor)/2
+    distance=(4.63-floor)*2.56
+    cam.location=(distance*sin(yaw),-distance*cos(yaw),mid+.78)
+    aim(cam,(0,0,mid))
+    cam.data.dof.focus_distance=distance-.6
+    cam.data.dof.aperture_fstop=1.4
+if output.endswith('.blend'):
+    scene.render.filepath='//character.png'
+    bpy.ops.wm.save_as_mainfile(filepath=output,compress=True)
+else:
+    bpy.ops.render.render(write_still=True)
