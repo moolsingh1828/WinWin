@@ -201,7 +201,11 @@ function main() {
     date: new Date(),
   };
   const doc = fs
-    .readFileSync(path.join(base, "index.html"), "utf8")
+    .readFileSync(path.join(base, "site", "index.html"), "utf8")
+    .replace(
+      '<script src="allocator.js"></script>',
+      () => "<script>" + fs.readFileSync(path.join(base, "site", "allocator.js"), "utf8") + "</script>",
+    )
     .replace('{"data":null}', () =>
       JSON.stringify({ data: { ...data, contents } }).replace(
         /[<>"'\\]/g,

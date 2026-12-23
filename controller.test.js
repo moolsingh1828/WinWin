@@ -10,7 +10,8 @@ function fixture(t) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
   const repo = path.join(root, "My project");
   fs.mkdirSync(repo);
-  for (const name of ["controller.js", "index.html", "package.json"])
+  fs.mkdirSync(path.join(root, "site"));
+  for (const name of ["controller.js", "site/index.html", "site/allocator.js", "package.json"])
     fs.copyFileSync(new URL(name, import.meta.url), path.join(root, name));
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
   const cli = (...args) =>
