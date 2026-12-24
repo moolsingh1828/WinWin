@@ -14,6 +14,7 @@
     "plan": "node scripts/render.js --plan",
     "delta": "node scripts/render.js --delta",
     "voices:hi": "python -m piper_tts.download_voices hi_IN-rohan-medium hi_IN-priyamvada-medium --data-dir voices",
+    "doctor": "node scripts/reel.js --check",
     "reel": "node scripts/reel.js",
     "setup:hi": "python -m pip install piper-tts==1.9.2 && npm run voices:hi",
     "speak": "node scripts/speak.js",

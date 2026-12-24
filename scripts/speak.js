@@ -46,13 +46,17 @@ function measure(file) {
     '-ar', '24000', '-f', 's16le', 'pipe:1']));
 }
 
+export function modelPath(id, exists = existsSync) {
+  const custom = resolve('voices', id + '.onnx');
+  return exists(custom) ? custom : resolve('voices', piperModel(id) + '.onnx');
+}
+
 function engineFor(id, flite, models) {
   if (flite) {
     const voice = id === 'char_lomdi' ? 'slt' : 'rms';
     return { voice, revision: 'flite-v1/' + voice };
   }
-  const custom = resolve('voices', id + '.onnx');
-  const model = existsSync(custom) ? custom : resolve('voices', piperModel(id) + '.onnx');
+  const model = modelPath(id);
   if (!models.has(model)) {
     if (!existsSync(model) || !existsSync(model + '.json'))
       throw Error('Provide a local Piper model and its matching configuration at ' + model + ' and ' + model + '.json');

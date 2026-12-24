@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readScript, produce, validateInput } from '../scripts/reel.js';
+import { checkTools, readScript, produce, validateInput } from '../scripts/reel.js';
 
 const script = () => readScript('camp.txt', '\uFEFFAtharv: नमस्ते!\r\nAarya: Hello!');
 function worker(t) {
   const original = process.cwd();
-  const dir = mkdtempSync(join(tmpdir(), 'ww-reel-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ww-reel- test '));
   process.chdir(dir);
   t.after(() => {
     process.chdir(original);
@@ -71,4 +71,38 @@ test('Renderer failure prevents final publication', async (t) => {
   };
   stages.finish = () => assert.fail('Unexpected publish');
   await assert.rejects(produce(script(), false, stages), /Encoder stopped/);
+});
+
+const pcm = ' A....D pcm_s16le PCM\r\n A....D pcm_f32le PCM\r\n A....D pcm_s24le PCM';
+test('Review runs without video encoders or Canvas and export names each missing encoder', async () => {
+  const tools = {
+    run: () => ({ status: 0, stdout: pcm + '\n V....D libx264rgb Other\n' }),
+    canvas: async () => { throw Error('Unavailable'); },
+  };
+  await checkTools(true, tools);
+  await assert.rejects(checkTools(false, tools), /libx264, aac\nCanvas unavailable/);
+});
+
+test('Doctor collects PATH errors, nonzero exits and missing voice pairs', async () => {
+  const tools = {
+    doctor: true, exists: () => false,
+    run: cmd => cmd === 'ffprobe' ? { status: 1, stderr: 'broken' } : { error: { code: 'ENOENT' } },
+  };
+  await assert.rejects(checkTools(true, tools), error => {
+    assert.match(error.message, /ffmpeg was not found on PATH/);
+    assert.match(error.message, /ffprobe could not run. broken/);
+    assert.match(error.message, /Piper unavailable/);
+    assert.equal(error.message.match(/Missing voice file/g).length, 4);
+    return true;
+  });
+});
+
+test('Doctor accepts spaces in the project path and Python module fallback', async t => {
+  worker(t);
+  await checkTools(false, {
+    doctor: true, canvas: async () => {},
+    exists: path => path.includes('ww-reel- test ') && path.includes(' ') && path.includes('char_'),
+    run: cmd => cmd === 'piper' ? { error: { code:'ENOENT' } } :
+      { status: 0, stdout: pcm + '\n V....D libx264 H264\n A....D aac AAC' },
+  });
 });

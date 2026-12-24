@@ -2,7 +2,7 @@
 
 **Goal:** Paste Hindi or Hinglish dialogue, review the cast and timing, then export a voiced 9:16 reel. Reuse approved assets, speech and unchanged shots across episodes. Target a Windows PC with 16 GB RAM and no dedicated GPU.
 
-**Start here:** Take **WW-101** if unclaimed. If another agent owns it, take **WW-102** or **WW-103**. See [agent handoff](AGENTS.md). The working branch is `codex/ww-001-characters` in [PR #1](https://github.com/moolsingh1828/WinWin/pull/1) targeting `registry-first-delta`. Check the PR before choosing a base. Machayenge is a separate coordination project and is on hold.
+**Start here:** Take **WW-102** or **WW-103** if unclaimed. See [agent handoff](AGENTS.md). The working branch is `codex/ww-001-characters` in [PR #1](https://github.com/moolsingh1828/WinWin/pull/1) targeting `registry-first-delta`. Check the PR before choosing a base. Machayenge is a separate coordination project and is on hold.
 
 ## Evidence as of 24 December 2026
 
@@ -19,9 +19,12 @@ Use Node.js 22.12+, Python with pip, FFmpeg with libx264 and AAC, and ffprobe. R
 ```sh
 npm install
 npm run setup:hi
+npm run doctor -- --review
 npm test
 npm run build
 ```
+
+The read-only setup check above tests audio review. Use `npm run doctor` for the additional video encoder and Canvas checks. WW-101 passed 63 tests and the static build in development. Windows verification remains open.
 
 For an audio-only review, save these lines as UTF-8 `script.txt` in the project root.
 
@@ -38,10 +41,10 @@ Run `npm run reel -- script.txt --review` twice. Check the printed paths for eac
 
 | ID | State | Scope and files | Acceptance evidence |
 | --- | --- | --- | --- |
-| WW-101 | Ready | Add a read-only setup check in `scripts/reel.js` and `tests/reel.test.js`. Reuse existing tool checks and model resolution. | A Windows user can identify missing FFmpeg codecs, ffprobe, Canvas, Piper, model or config in one run. Test paths with spaces, missing dependencies and nonzero exit. No downloads, audio or video from this check. |
+| WW-101 | Implemented and tested in development | Add a read-only setup check in `scripts/reel.js` and `tests/reel.test.js`. Reuse existing tool checks and model resolution. | A Windows user can identify missing FFmpeg codecs, ffprobe, Canvas, Piper, model or config in one run. Test paths with spaces, missing dependencies and nonzero exit. No downloads, audio or video from this check. |
 | WW-102 | Ready | Strengthen speech cache recovery in `scripts/speak.js` and `tests/speak.test.js`. | Simulate an interrupted write, a damaged WAV and two concurrent requests. Preserve user recordings. Recover only affected generated entries, keep good hits and avoid pairing stale timing with new audio. |
 | WW-103 | Ready | Make temporary cast and voice mappings stable in `src/dialogue.js`, `src/components/Dialogue.jsx` and `tests/dialogue.test.js`. | Reorder speakers and remove one line without changing a confirmed identity. Preserve manual assignments, show the effective voice and reject ambiguity. Keep pronunciation edits attached to the correct line. |
-| WW-104 | After WW-101 | Verify setup and review on the target Windows PC. | Record OS, CPU, RAM, versions, first and repeated review times, cache hits and any missing dependencies. Record whether Hindi text displays correctly. No video. |
+| WW-104 | Ready on Windows | Verify setup and review on the target Windows PC. | Record OS, CPU, RAM, versions, first and repeated review times, cache hits and any missing dependencies. Record whether Hindi text displays correctly. No video. |
 | WW-105 | Blocked by video hold | Verify the real export in `scripts/render.js`, `scripts/cache.js` and `scripts/finish.js` once authorized. | Run the combined command without the review flag on an approved script. Probe 1080×1920 H.264, 30 fps CFR, AAC stereo 48 kHz and sync within one frame. Watch for Hindi glyphs, mouth timing, cuts and clipping. Repeat unchanged, then edit one line and verify which scenes rebuild. |
 | WW-106 | After WW-104 and WW-105 | Simplify the local handoff from browser to worker. | A Windows user can review, approve and launch a saved job without manually pairing files. Test cancellation, retry and output naming. Keep the browser build static and the launch explicit. |
 
