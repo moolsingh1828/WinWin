@@ -45,3 +45,24 @@ test('Catalog aliases take priority and only required stills enter the bundle', 
   );
   assert.deepEqual(plan('Sheru Bhai: Hi').missing, ['char_sheru_bhai']);
 });
+
+test('Atharv and Aarya retain default identities across solo, reordered and Hindi scripts', () => {
+  const together = plan('Aarya: Hello\nAtharv: Hi');
+  for (const [name, index] of [
+    ['Atharv', 1],
+    ['अथर्व', 1],
+    ['Aarya', 0],
+    ['आर्या', 0],
+  ]) {
+    assert.equal(plan(name + ': Hi').manifest.scenes[0].speaker, together.manifest.scenes[index].speaker);
+  }
+  assert.equal(plan('Atharv: Hi', { atharv: 'char_lomdi' }).manifest.scenes[0].speaker, 'char_lomdi');
+  assert.ok(plan('Atharv: Hi\nAarya: Hello', { atharv: 'char_lomdi' }).errors.length);
+});
+
+test('Readings follow a role through reordering and recasting and stay separate for repeated lines', () => {
+  const old = plan('Aarya: Hi\nAtharv: Hi\nAtharv: Hi\nAtharv: Where?');
+  const readings = Object.fromEntries(old.lineKeys.map((key, i) => [key, 'edit ' + i]));
+  const updated = plan('Atharv: Where?\nAtharv: Hi\nAtharv: Hi\nAtharv: Changed', { atharv: 'char_lomdi' });
+  assert.deepEqual(renderBundle(updated, [], readings).spoken, ['edit 3', 'edit 1', 'edit 2', null]);
+});

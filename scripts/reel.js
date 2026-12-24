@@ -44,44 +44,58 @@ export function validateInput(input) {
   return story;
 }
 
-export async function checkTools(review = false, {
-  doctor = false,
-  run = spawnSync,
-  exists = existsSync,
-  canvas = () => import('@napi-rs/canvas'),
-} = {}) {
+export async function checkTools(
+  review = false,
+  { doctor = false, run = spawnSync, exists = existsSync, canvas = () => import('@napi-rs/canvas') } = {},
+) {
   const issues = [];
-  const probe = (cmd, args) => run(cmd, args, {
-    encoding: 'utf8', windowsHide: true, timeout: 15000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
-  });
+  const probe = (cmd, args) =>
+    run(cmd, args, {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15000,
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
+    });
   function inspect(cmd, args) {
     const result = probe(cmd, args);
     if (result.error?.code === 'ENOENT') {
-      issues.push(cmd + ' was not found on PATH. Install FFmpeg or reopen your terminal and IDE after installation.');
+      issues.push(
+        cmd + ' was not found on PATH. Install FFmpeg or reopen your terminal and IDE after installation.',
+      );
     } else if (result.error || result.status !== 0) {
-      issues.push(cmd + ' could not run. ' + (result.error?.message || result.stderr?.trim().slice(0, 200) || 'Exit ' + result.status));
+      issues.push(
+        cmd +
+          ' could not run. ' +
+          (result.error?.message || result.stderr?.trim().slice(0, 200) || 'Exit ' + result.status),
+      );
     } else {
       return result.stdout || '';
     }
   }
   const listing = inspect('ffmpeg', ['-hide_banner', '-encoders']);
   if (listing !== undefined) {
-    const names = new Set(listing.split(/\r?\n/).map(line => line.trim().split(/\s+/)[1]));
+    const names = new Set(listing.split(/\r?\n/).map((line) => line.trim().split(/\s+/)[1]));
     const required = ['pcm_s16le', 'pcm_f32le', 'pcm_s24le'];
     if (!review) required.push('libx264', 'aac');
-    const missing = required.filter(name => !names.has(name));
+    const missing = required.filter((name) => !names.has(name));
     if (missing.length) issues.push('FFmpeg is installed but lacks these encoders: ' + missing.join(', '));
   }
   inspect('ffprobe', ['-version']);
   if (!review) {
-    try { await canvas(); } catch { issues.push('Canvas unavailable. Run npm install with dev dependencies.'); }
+    try {
+      await canvas();
+    } catch {
+      issues.push('Canvas unavailable. Run npm install with dev dependencies.');
+    }
   }
   if (doctor) {
     const piper = probe('piper', ['--help']);
-    const available = piper.error?.code === 'ENOENT'
-      ? probe('python', ['-m', 'piper_tts', '--help']).status === 0
-      : piper.status === 0;
-    if (!available) issues.push('Piper unavailable. Activate your virtual environment and run npm run setup:hi.');
+    const available =
+      piper.error?.code === 'ENOENT'
+        ? probe('python', ['-m', 'piper_tts', '--help']).status === 0
+        : piper.status === 0;
+    if (!available)
+      issues.push('Piper unavailable. Activate your virtual environment and run npm run setup:hi.');
     for (const id of ['char_lomdi', 'char_bhalu_bhai']) {
       const model = modelPath(id, exists);
       for (const path of [model, model + '.json']) {
@@ -98,17 +112,47 @@ export async function produce(
   review,
   stages = { checkTools, voiceEpisode, mixEpisode, render, finish },
 ) {
+  const started = performance.now();
   validateInput(input);
   await stages.checkTools(review);
+  const speechStart = performance.now();
   const { bundle, reused } = stages.voiceEpisode(input);
+  const speechEnd = performance.now();
   mkdirSync('out', { recursive: true });
   const file = join(mkdtempSync('out/run-'), 'voiced.json');
   writeFileSync(file, JSON.stringify(bundle), { flag: 'wx' });
   console.log('Timed plan', file, '· reused speech clips', reused);
+  const mixStart = performance.now();
   const audio = stages.mixEpisode([file]);
+  const mixEnd = performance.now();
   if (!audio) throw Error('Audio mix produced no file.');
   if (review) {
     await stages.render(['--plan', file]);
+    const scenes = bundle.manifest.scenes;
+    const frames = scenes.reduce((sum, shot) => sum + shot.durationFrames, 0);
+    const lines = scenes.filter((shot, i) => bundle.spoken?.[i]?.trim() || shot.explain_line.trim()).length;
+    const elapsed = (start, end) => ((end - start) / 1000).toFixed(2) + 's';
+    console.log(
+      'Review · ' +
+        scenes.length +
+        ' shots · ' +
+        frames +
+        ' frames · ' +
+        (frames / 30).toFixed(2) +
+        's of audio · reused ' +
+        reused +
+        '/' +
+        lines +
+        ' speech clips',
+    );
+    console.log(
+      'Elapsed · speech ' +
+        elapsed(speechStart, speechEnd) +
+        ' · mix ' +
+        elapsed(mixStart, mixEnd) +
+        ' · total ' +
+        elapsed(started, performance.now()),
+    );
     console.log('Review ready. No video encoded.');
     return { file, audio };
   }
@@ -123,7 +167,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const args = process.argv.slice(2);
     if (args.includes('--check')) {
-      if (args.some(a => !['--check', '--review'].includes(a))) throw Error('Use npm run doctor [-- --review].');
+      if (args.some((a) => !['--check', '--review'].includes(a)))
+        throw Error('Use npm run doctor [-- --review].');
       await checkTools(args.includes('--review'), { doctor: true });
       console.log('Setup checks passed for ' + (args.includes('--review') ? 'audio review.' : 'MP4 export.'));
     } else {

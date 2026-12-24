@@ -1,11 +1,11 @@
 import {
   readFileSync,
-  existsSync,
   mkdirSync,
   openSync,
   closeSync,
   mkdtempSync,
-  renameSync,
+  constants,
+  copyFileSync,
   rmSync,
   statSync,
 } from 'node:fs';
@@ -205,8 +205,15 @@ export function mixEpisode(args) {
     ]);
     let out = 'out/master.wav',
       index = 1;
-    while (existsSync(out)) out = 'out/master-' + ++index + '.wav';
-    renameSync(master, out);
+    for (;;) {
+      try {
+        copyFileSync(master, out, constants.COPYFILE_EXCL);
+        break;
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        out = 'out/master-' + ++index + '.wav';
+      }
+    }
     console.log('Saved', out, '·', count, 'samples per channel');
     return out;
   } finally {

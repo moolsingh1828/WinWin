@@ -5,6 +5,13 @@ import { builtIn } from './jugnu.js';
 import { inspectStory } from './production.js';
 
 const normalize = (value) => value.trim().normalize().toLowerCase().replace(/\s+/gu, ' ');
+const defaults = new Map([
+  ['atharv', 'char_bhalu_bhai'],
+  ['अथर्व', 'char_bhalu_bhai'],
+  ['aarya', 'char_lomdi'],
+  ['आर्या', 'char_lomdi'],
+]);
+
 export function planDialogue({ title, text, background, choices = {} }, registry, rows = []) {
   const profiles = new Map(rows.map((row) => [row.id, row]));
   const errors = [],
@@ -43,12 +50,14 @@ export function planDialogue({ title, text, background, choices = {} }, registry
   if (!lines.length && !errors.length) errors.push('Add a line of dialogue.');
   const cast = [...speakers.values()];
   const taken = new Set(cast.map((c) => c.id).filter(Boolean));
-  for (const c of [...cast].sort((a, b) => a.key.localeCompare(b.key, 'en'))) {
+  const order = [...cast].sort(
+    (a, b) => Number(defaults.has(b.key)) - Number(defaults.has(a.key)) || a.key.localeCompare(b.key, 'en'),
+  );
+  for (const c of order) {
     if (c.auto) {
-      c.id =
-        ['char_lomdi', 'char_bhalu_bhai'].find(
-          (id) => ids.includes(id) && !taken.has(id) && !profiles.get(id)?.image,
-        ) || '';
+      const preferred = defaults.get(c.key);
+      const candidates = preferred ? [preferred] : ['char_lomdi', 'char_bhalu_bhai'];
+      c.id = candidates.find((id) => ids.includes(id) && !taken.has(id) && !profiles.get(id)?.image) || '';
       c.temporary = !!c.id;
       if (c.id) taken.add(c.id);
     }
@@ -58,6 +67,15 @@ export function planDialogue({ title, text, background, choices = {} }, registry
     errors.push('Assign a different character to each speaker.');
   const result = { errors, cast, names };
   if (errors.length) return result;
+  // Keep pronunciation tied to the script role, even after a manual cast change.
+  // Repeated identical lines are distinguished by occurrence within that role.
+  const occurrences = new Map();
+  const lineKeys = lines.map(({ speaker, line }) => {
+    const key = JSON.stringify([speaker.key, line.normalize()]);
+    const index = occurrences.get(key) || 0;
+    occurrences.set(key, index + 1);
+    return JSON.stringify([key, index]);
+  });
   const layout = {};
   const scenes = lines.map(({ speaker, line }, i) => {
     const id = speaker.id;
@@ -87,8 +105,18 @@ export function planDialogue({ title, text, background, choices = {} }, registry
   if (!check.valid) return { ...result, errors: check.errors.map((e) => e.message) };
   const manifest = check.manifest;
   const { frames, stats } = inspectStory(manifest, layout, rows);
-  return { ...result, manifest, layout, frames, missing: [...new Set(stats.flatMap((s) => s.missing))] };
+  return {
+    ...result,
+    manifest,
+    layout,
+    lineKeys,
+    frames,
+    missing: [...new Set(stats.flatMap((s) => s.missing))],
+  };
 }
-export function renderBundle({ manifest, layout }, rows) {
-  return { manifest, layout, records: renderRecords(rows, referenceKeys(manifest.scenes, layout)) };
+export function renderBundle({ manifest, layout, lineKeys }, rows, readings = {}) {
+  const bundle = { manifest, layout, records: renderRecords(rows, referenceKeys(manifest.scenes, layout)) };
+  const spoken = lineKeys?.map((key) => readings[key]?.trim() || null);
+  if (spoken?.some(Boolean)) bundle.spoken = spoken;
+  return bundle;
 }

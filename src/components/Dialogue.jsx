@@ -34,12 +34,8 @@ export default function Dialogue({
     setSource({ ...source, ...values });
   };
   const readings = source.readings || {};
-  const lineKey = (s, i) => JSON.stringify([i, s.speaker, s.explain_line]);
   function exportSpeech() {
-    const bundle = renderBundle(plan, rows);
-    const spoken = plan.manifest.scenes.map((s, i) => readings[lineKey(s, i)]?.trim() || null);
-    if (spoken.some(Boolean)) bundle.spoken = spoken;
-    download('render.json', bundle);
+    download('render.json', renderBundle(plan, rows, readings));
   }
   function open() {
     try {
@@ -72,10 +68,8 @@ export default function Dialogue({
             onClick={() => {
               if (!source.text || confirm('Replace the dialogue and cast choices with the example?')) {
                 const draft = { ...source, background, text: example, choices: {} };
-                const scenes = planDialogue(draft, registry, rows).manifest?.scenes || [];
-                const readings = Object.fromEntries(
-                  scenes.map((s, i) => [lineKey(s, i), exampleReadings[i]]),
-                );
+                const keys = planDialogue(draft, registry, rows).lineKeys || [];
+                const readings = Object.fromEntries(keys.map((key, i) => [key, exampleReadings[i]]));
                 patch({ ...draft, readings });
               }
             }}
@@ -125,6 +119,7 @@ export default function Dialogue({
                 </option>
               ))}
             </select>
+            {c.id && <span className="hint block break-all">Default voice · {piperModel(c.id)}.onnx</span>}
           </label>
         ))}
       </article>
@@ -157,9 +152,9 @@ export default function Dialogue({
                         Spoken text for shot {i + 1}
                         <input
                           placeholder="Optional Hindi spelling · captions stay unchanged"
-                          value={readings[lineKey(s, i)] || ''}
+                          value={readings[plan.lineKeys[i]] || ''}
                           onChange={(e) =>
-                            patch({ readings: { ...readings, [lineKey(s, i)]: e.target.value } })
+                            patch({ readings: { ...readings, [plan.lineKeys[i]]: e.target.value } })
                           }
                         />
                       </label>
