@@ -66,6 +66,7 @@ export function signatures(story, layout, sources, version) {
       refs,
       frames: s.durationFrames,
       caption: s.explain_line,
+      speaker: s.speaker,
       settings: shotLayout(s, layout, i, 0),
     };
     return digest(JSON.stringify(canonical(input)));
@@ -175,6 +176,7 @@ export async function assemble(plan, encode) {
     if (existsSync(destination)) throw Error('Output path already in use.');
     renameSync(temp, destination);
     console.log('Saved', destination);
+    return destination;
   } finally {
     rmSync(list, { force: true });
     rmSync(temp, { force: true });

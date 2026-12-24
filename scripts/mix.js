@@ -208,6 +208,7 @@ export function mixEpisode(args) {
     while (existsSync(out)) out = 'out/master-' + ++index + '.wav';
     renameSync(master, out);
     console.log('Saved', out, '·', count, 'samples per channel');
+    return out;
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

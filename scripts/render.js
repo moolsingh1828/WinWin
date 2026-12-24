@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import { imagePool, assetCache } from '../src/reuse.js';
 import { artStore } from './art-store.js';
 import { actorSpecs, actorPixels } from '../src/jugnu.js';
@@ -17,8 +18,7 @@ import {
 } from '../src/jugnu.js';
 import { extendCatalog, profile, referenceImages, sceneReferences } from '../src/library.js';
 import { resolveManifest } from '../src/resolver.js';
-async function render() {
-  const args = process.argv.slice(2);
+export async function render(args = process.argv.slice(2)) {
   const flags = args.filter((a) => a.startsWith('--'));
   const files = args.filter((a) => !a.startsWith('--'));
   const duo = flags.includes('--taali');
@@ -138,12 +138,12 @@ async function render() {
     return draftPainter(canvas, images, layout, () => createCanvas(1, 1), cache);
   }
   if (delta) {
-    await assemble(plan, async (i, destination) => {
+    const draft = await assemble(plan, async (i, destination) => {
       const paint = await paintDraft(sceneReferences(story.scenes[i], i, layout));
       await encode(canvas, [shots[i]], paint, destination, true, false, true);
     });
     stats();
-    return;
+    return draft;
   }
   const paint = file
     ? async (shot) => paintDraft(sceneReferences(shot, shot.i, layout))
@@ -226,7 +226,7 @@ async function encode(canvas, shots, paint, destination, file, duo, segment) {
     rmSync(temp, { force: true });
   }
 }
-render().catch((e) => {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) render().catch((e) => {
   console.error(
     e.code === 'ENOENT' && e.path === 'ffmpeg' ? 'Install FFmpeg and add it to PATH.' : e.message,
   );

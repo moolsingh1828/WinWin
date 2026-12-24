@@ -14,10 +14,12 @@
     "plan": "node scripts/render.js --plan",
     "delta": "node scripts/render.js --delta",
     "voices:hi": "python -m piper_tts.download_voices hi_IN-rohan-medium hi_IN-priyamvada-medium --data-dir voices",
+    "reel": "node scripts/reel.js",
+    "setup:hi": "python -m pip install piper-tts==1.9.2 && npm run voices:hi",
     "speak": "node scripts/speak.js",
     "audio": "node scripts/mix.js",
     "finish": "node scripts/finish.js",
-    "test": "node --test --test-skip-pattern=\"Optional local worker\" tests/cache.test.js tests/keyframes.test.js tests/library.test.js tests/production.test.js tests/video.test.js tests/voices.test.js tests/reuse.test.js tests/rig.test.js tests/dialogue.test.js tests/speak.test.js",
+    "test": "node --test --test-skip-pattern=\"Optional local worker\" tests/cache.test.js tests/keyframes.test.js tests/library.test.js tests/production.test.js tests/video.test.js tests/voices.test.js tests/reuse.test.js tests/rig.test.js tests/dialogue.test.js tests/speak.test.js tests/reel.test.js",
     "prepare-assets": "node scripts/render.js --prepare-assets",
     "benchmark": "node scripts/benchmark.js"
   },
@@ -26,6 +28,7 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "tailwindcss": "3.4.17",
     "vite": "^7.3.0"
   }

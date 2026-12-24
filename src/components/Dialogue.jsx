@@ -73,7 +73,9 @@ export default function Dialogue({
               if (!source.text || confirm('Replace the dialogue and cast choices with the example?')) {
                 const draft = { ...source, background, text: example, choices: {} };
                 const scenes = planDialogue(draft, registry, rows).manifest?.scenes || [];
-                const readings = Object.fromEntries(scenes.map((s, i) => [lineKey(s, i), exampleReadings[i]]));
+                const readings = Object.fromEntries(
+                  scenes.map((s, i) => [lineKey(s, i), exampleReadings[i]]),
+                );
                 patch({ ...draft, readings });
               }
             }}
@@ -156,7 +158,9 @@ export default function Dialogue({
                         <input
                           placeholder="Optional Hindi spelling · captions stay unchanged"
                           value={readings[lineKey(s, i)] || ''}
-                          onChange={(e) => patch({ readings: { ...readings, [lineKey(s, i)]: e.target.value } })}
+                          onChange={(e) =>
+                            patch({ readings: { ...readings, [lineKey(s, i)]: e.target.value } })
+                          }
                         />
                       </label>
                     </details>
@@ -177,32 +181,39 @@ export default function Dialogue({
               <button className="primary" onClick={open}>
                 Open in Video studio
               </button>
-              <button
-                disabled={!!plan.missing.length}
-                onClick={exportSpeech}
-              >
+              <button disabled={!!plan.missing.length} onClick={exportSpeech}>
                 Save render.json
               </button>
             </div>
             <details>
-              <summary>Generate voices on your PC</summary>
+              <summary>Create a reel on your PC</summary>
               <p className="hint">
-                Install FFmpeg and ffprobe on your PATH. For the default Hindi voices, run these commands
-                once in the project folder with Python installed.
+                Install Node.js 22.12+, Python, FFmpeg and ffprobe. Run these commands once in the project
+                folder to install the local renderer and download both Hindi voices.
               </p>
-              <pre className="whitespace-pre-wrap break-all text-xs">{'python -m pip install piper-tts\nnpm run voices:hi'}</pre>
-              <p className="hint">Each voice needs an .onnx model and matching .onnx.json configuration.
-                Custom characters need their own files. Use Hindi spelling for more predictable pronunciation.</p>
-              {plan.cast.map(c => <p key={c.id} className="hint break-all">
-                {c.name} · voices/{piperModel(c.id)}.onnx
-              </p>)}
+              <pre className="whitespace-pre-wrap break-all text-xs">{'npm install\nnpm run setup:hi'}</pre>
+              <p className="hint">
+                Each voice needs an .onnx model and matching .onnx.json configuration. Custom characters need
+                their own files. Use Hindi spelling for more predictable pronunciation.
+              </p>
+              {plan.cast.map((c) => (
+                <p key={c.id} className="hint break-all">
+                  {c.name} · voices/{piperModel(c.id)}.onnx
+                </p>
+              ))}
               <p className="hint">
                 Save render.json here to include pronunciation edits. Video studio uses the original dialogue.
-                Move the file to the project folder and run the command below.
+                Move the file to the project folder. Check audio and timing without making a video first.
               </p>
-              <code>npm run speak -- render.json</code>
+              <code>npm run reel -- render.json --review</code>
               <p className="hint">
-                The worker saves a timed shot plan and mixed WAV in out/. Review the audio before rendering.
+                Listen to the WAV in out/. When ready, run the following command to reuse the voices and
+                export an MP4.
+              </p>
+              <code>npm run reel -- render.json</code>
+              <p className="hint">
+                For a quick test with the default cast and night camp, replace render.json with a UTF-8
+                script.txt containing one Name: dialogue per line.
               </p>
             </details>
           </>

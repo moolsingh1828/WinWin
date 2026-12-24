@@ -20,7 +20,7 @@ function run(command, args, cwd) {
     cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000,
     maxBuffer: 32 * 1024 * 1024,
   });
-  if (result.error) throw Error(command + ' · ' + result.error.message);
+  if (result.error) throw result.error;
   if (result.status !== 0) throw Error(command + ' failed. ' + result.stderr.toString().slice(-500));
   return result.stdout;
 }
@@ -64,7 +64,13 @@ function engineFor(id, flite, models) {
 function synthesize(engine, text, dir) {
   writeFileSync(join(dir, 'line.txt'), text);
   if (engine.model) {
-    run('piper', ['-m', engine.model, '-f', 'speech.wav', '-i', 'line.txt'], dir);
+    const args = ['-m', engine.model, '-f', 'speech.wav', '-i', 'line.txt'];
+    try {
+      run('piper', args, dir);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      run('python', ['-m', 'piper_tts', ...args], dir);
+    }
   } else {
     // Dialogue is data, never a filter expression or shell command.
     run('ffmpeg', ['-v', 'error', '-nostdin', '-f', 'lavfi', '-i',

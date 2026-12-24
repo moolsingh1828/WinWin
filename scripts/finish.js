@@ -71,7 +71,7 @@ export function muxArgs(video, audio, destination) {
     destination,
   ];
 }
-function finish(args) {
+export function finish(args) {
   const paths = args.filter((x) => x !== '--check');
   if (paths.length !== 2 || paths.some((p) => p.startsWith('--')))
     throw Error('Specify the matching files, e.g. npm run finish -- out/draft.mp4 out/master.wav');
@@ -90,6 +90,7 @@ function finish(args) {
     if (existsSync(out)) throw Error('Output already exists.');
     renameSync(temp, out);
     console.log('Saved', out);
+    return out;
   } finally {
     rmSync(temp, { force: true });
   }
