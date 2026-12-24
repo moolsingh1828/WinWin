@@ -154,7 +154,7 @@ export async function produce(
         elapsed(started, performance.now()),
     );
     console.log('Review ready. No video encoded.');
-    return { file, audio };
+    return { file, audio, frames, lines, reused };
   }
   const draft = await stages.render(['--delta', file]);
   if (!draft) throw Error('Renderer produced no draft.');

@@ -14,6 +14,23 @@ Code baseline [7f63ce0](https://github.com/moolsingh1828/WinWin/commit/7f63ce0c8
 - **Implemented, awaiting proof:** Actual MP4 export through the combined command, playback on Windows and one-minute performance. No production-speed or cinematic-quality claim yet.
 - **Limits:** Plain text uses the night camp and can assign the fox and bear as temporary actors. Their mouths follow audio energy. Uploaded character images are stills. The combined worker rejects props and imported clips. The static UI exports a local job file. It cannot start the worker on a visitor's PC.
 
+## Repeatable offline test
+
+After the one-time setup below, open CMD in the WinWin folder. The launcher finds the project’s .venv automatically. No activation or new install is required on each run.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run test:offline` | Test the current checkout with five built-in Hindi lines for Atharv and Aarya. |
+| `npm run test:offline -- render.json` | Test your saved job instead. A UTF-8 `script.txt` also works. Quote paths containing spaces. |
+| `npm run test:latest` | While connected, fast-forward the clean development branch from GitHub and restart the offline test with the updated files. This does not install dependencies. |
+| `npm run test:offline -- --english-test` | Optional two-line check using FFmpeg with Flite. This skips Piper and Hindi model validation. |
+
+The offline command checks setup, runs the non-video tests, builds the UI, reviews speech twice and probes both WAV durations. The first pass may already have cached audio. The second must reuse every spoken clip and preserve per-shot timing. No MP4 is produced. Look for PASS and the printed `out/check-*/report.json` path. This local report includes the Git revision if available, PC details, stage timings, status and output paths. Review the report before sharing. Tests leave their generated masters and shot plans in out/ and reuse the audio cache.
+
+If a pull stops, preserve local edits and check `git status`. You can still run the offline command. Only pull trusted changes. If a future update changes required dependencies, install them while online before disconnecting.
+
+Development verification: 69 tests passed, zero skipped. Both English audio passes and the build succeeded on Linux. The combined launcher still needs a Windows Hindi run. The earlier Windows Hindi review used the separate review command.
+
 ## Run the smallest useful check
 
 Use Node.js 22.12+, Python with pip, FFmpeg with libx264 and AAC, and ffprobe. Run from the project root. Use a Python virtual environment for Piper. Setup downloads packages and two Hindi voice models. Keep them local.
